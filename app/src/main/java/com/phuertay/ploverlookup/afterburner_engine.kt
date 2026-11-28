@@ -1,7 +1,8 @@
 package com.phuertay.ploverlookup
 
-class AfterburnerEngine(private val parents: ParentMaps) : Engine {
-    override val longestKey = 2
+class AfterburnerEngine(tablesJson: String, private val parents: ParentMaps) : Engine {
+    private val cfg = AfterburnerTables.parse(tablesJson)
+    override val longestKey = cfg.longestKey
 
     override fun lookup(strokes: List<String>): String? {
         if (strokes.isEmpty() || strokes.size > longestKey) return null
@@ -9,8 +10,8 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
         if (baseGet(joined) != null) return null
         if (strokes.size == 1 && baseGet(strokes[0]) != null) return null
         if (strokes.size == 1) {
-            val d2l = digitsToLetters(strokes[0])
-            if (d2l != strokes[0] && baseGet(d2l) != null && !hasNumberBar(strokes[0])) return null
+            val d2l = digitsToLetters(strokes[0], cfg)
+            if (d2l != strokes[0] && baseGet(d2l) != null && !hasNumberBar(strokes[0], cfg)) return null
             return rulesOne(strokes[0])
         }
         return tryWildcard(strokes)
@@ -18,33 +19,40 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
 
     private fun baseGet(stroke: String): String? {
         parents.get(stroke)?.let { return it }
-        val alt = digitsToLetters(stroke)
+        val alt = digitsToLetters(stroke, cfg)
         if (alt != stroke) parents.get(alt)?.let { return it }
         return null
     }
 
     private fun tryWildcard(outline: List<String>): String? {
         if (outline.size != 2) return null
-        val glue = PAIR_SECONDS[outline[1]] ?: return null
+        val glue = cfg.pairSeconds[outline[1]] ?: return null
         val ta = baseGet(outline[0]) ?: return null
         if (!plain(ta)) return null
         return ta + glue + ta
     }
 
     private fun rulesOne(stroke: String): String? {
-        val parts = parseStroke(stroke) ?: return null
-        if (!pinkyLegal(parts.right)) return null
-        return tryRhAppend(stroke)
-            ?: tryLhPrepend(stroke)
-            ?: tryCaretWrOver(stroke)
-            ?: tryCaretAs(stroke)
-            ?: tryLapwingHash(stroke)
-            ?: tryRePrefix(stroke)
-            ?: tryDzIng(stroke)
+        val parts = parseStroke(stroke, cfg) ?: return null
+        if (!pinkyLegal(parts.right, cfg)) return null
+        for (name in cfg.pipeline) {
+            val got = when (name) {
+                "rh_append" -> tryRhAppend(stroke)
+                "lh_prepend" -> tryLhPrepend(stroke)
+                "caret_wr_over" -> tryCaretWrOver(stroke)
+                "caret_as" -> tryCaretAs(stroke)
+                "lapwing_hash" -> tryLapwingHash(stroke)
+                "re_prefix" -> tryRePrefix(stroke)
+                "dz_ing" -> tryDzIng(stroke)
+                else -> null
+            }
+            if (got != null) return got
+        }
+        return null
     }
 
     private fun tryRhAppend(stroke: String): String? {
-        val p = parseStroke(stroke) ?: return null
+        val p = parseStroke(stroke, cfg) ?: return null
         tryTsPlural(stroke)?.let { return it }
         tryTdPast(stroke)?.let { return it }
         if ('Z' in p.right) {
@@ -52,15 +60,15 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
             val zt = baseGet(joinStroke(zless))
             if (zt != null && wordish(zt)) return null
         }
-        tryRhEnder(stroke, RH_PUNCT, starEnder = false)?.let { return it }
+        tryRhEnder(stroke, cfg.rhPunct, starEnder = false)?.let { return it }
         if (p.star == "*") {
-            tryRhEnder(stroke, RH_STAR_APPEND, starEnder = true)?.let { return it }
+            tryRhEnder(stroke, cfg.rhStarAppend, starEnder = true)?.let { return it }
         }
-        tryRhEnder(stroke, RH_APPEND, starEnder = false)?.let { return it }
+        tryRhEnder(stroke, cfg.rhAppend, starEnder = false)?.let { return it }
         if (p.star != "*") {
-            for ((parent, ov) in peelRight(stroke, "T")) {
+            for ((parent, ov) in peelRight(stroke, "T", cfg)) {
                 if (ov == 0 && p.right.length > 1) continue
-                if (p.right.endsWith(listOf("ST", "RT", "PT", "BT", "LT", "GT", "TSDZ")) && ov == 0) continue
+                if (p.right.endsWith(cfg.itSkipRight) && ov == 0) continue
                 val t = baseGet(parent) ?: continue
                 if (plain(t)) return t + " it"
             }
@@ -69,37 +77,37 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
     }
 
     private fun tryTsPlural(stroke: String): String? {
-        val p = parseStroke(stroke) ?: return null
+        val p = parseStroke(stroke, cfg) ?: return null
         if (p.star.isNotEmpty() || !p.right.endsWith("S")) return null
-        for ((parent, _) in peelRight(stroke, "S")) {
-            val pp = parseStroke(parent) ?: continue
+        for ((parent, _) in peelRight(stroke, "S", cfg)) {
+            val pp = parseStroke(parent, cfg) ?: continue
             if (!pp.right.endsWith("T")) continue
             if (pp.right.any { it in "SDZ" }) continue
             val t = baseGet(parent) ?: continue
-            if (wordish(t)) return ortho(t, "s")
+            if (wordish(t)) return ortho(t, "s", cfg)
         }
         return null
     }
 
     private fun tryTdPast(stroke: String): String? {
-        val p = parseStroke(stroke) ?: return null
+        val p = parseStroke(stroke, cfg) ?: return null
         if (p.star.isNotEmpty() || !p.right.endsWith("D")) return null
         if ('Z' in p.right || 'S' in p.right) return null
-        for ((parent, _) in peelRight(stroke, "D")) {
-            val pp = parseStroke(parent) ?: continue
+        for ((parent, _) in peelRight(stroke, "D", cfg)) {
+            val pp = parseStroke(parent, cfg) ?: continue
             if (!pp.right.endsWith("T")) continue
             if (pp.right.any { it in "SDZ" }) continue
             val t = baseGet(parent) ?: continue
-            if (wordish(t)) return ortho(t, "ed")
+            if (wordish(t)) return ortho(t, "ed", cfg)
         }
         return null
     }
 
     private fun tryRhEnder(stroke: String, table: List<Pair<String, String>>, starEnder: Boolean): String? {
         for ((cluster, glue) in table) {
-            for ((parent, _) in peelRight(stroke, cluster)) {
+            for ((parent, _) in peelRight(stroke, cluster, cfg)) {
                 val t = rhParentHit(parent, cluster, starEnder) ?: continue
-                return if (glue == "s,") ortho(t, "s") + "," else t + glue
+                return if (glue == "s,") ortho(t, "s", cfg) + "," else t + glue
             }
         }
         return null
@@ -107,8 +115,8 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
 
     private fun rhParentHit(parent: String, cluster: String, starEnder: Boolean): String? {
         if (starEnder) {
-            val pp = parseStroke(parent)
-            if (pp != null && cluster in setOf("T", "PL", "FPL", "FR", "BLS", "RBG")) {
+            val pp = parseStroke(parent, cfg)
+            if (pp != null && cluster in cfg.starEnderClusters) {
                 val t = baseGet(joinStroke(pp.copy(star = "")))
                 if (t != null && plain(t)) return t
             }
@@ -118,10 +126,10 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
     }
 
     private fun tryLhPrepend(stroke: String): String? {
-        val p = parseStroke(stroke) ?: return null
+        val p = parseStroke(stroke, cfg) ?: return null
         if (p.pre.isNotEmpty()) return null
-        for ((prefix, glue) in LH_PREPEND) {
-            for ((rest, _) in peelLeft(stroke, prefix)) {
+        for ((prefix, glue) in cfg.lhPrepend) {
+            for ((rest, _) in peelLeft(stroke, prefix, cfg)) {
                 val t = baseGet(rest)
                 if (t != null && plain(t)) return glue + t
                 if (rest.startsWith("-")) {
@@ -135,13 +143,13 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
 
     private fun tryCaretWrOver(stroke: String): String? {
         if (!stroke.startsWith("^")) return null
-        CARET_WR_FIXED[stroke]?.let { return it }
+        cfg.caretWrFixed[stroke]?.let { return it }
         val bare = stroke.substring(1)
-        val pb = parseStroke(bare) ?: return null
+        val pb = parseStroke(bare, cfg) ?: return null
         if (!pb.left.startsWith("W") || 'R' !in pb.left) return null
-        for ((parent, _) in peelLeft(bare, "WR")) {
+        for ((parent, _) in peelLeft(bare, "WR", cfg)) {
             val t = baseGet(parent) ?: continue
-            if (plain(t)) return ortho("over", t.trimStart())
+            if (plain(t)) return ortho("over", t.trimStart(), cfg)
         }
         return null
     }
@@ -152,7 +160,7 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
         var t = baseGet(bare)
         var asAs = false
         if (t == null) {
-            for ((parent, _) in peelRight(bare, "S")) {
+            for ((parent, _) in peelRight(bare, "S", cfg)) {
                 if (parent == bare) continue
                 t = baseGet(parent)
                 if (t != null) {
@@ -177,31 +185,31 @@ class AfterburnerEngine(private val parents: ParentMaps) : Engine {
 
     private fun tryLapwingHash(stroke: String): String? {
         if (stroke == "#" || stroke == "#*") return null
-        val parent = stripNumberBar(stroke) ?: return null
+        val parent = stripNumberBar(stroke, cfg) ?: return null
         val t = baseGet(parent) ?: return null
         if (!plain(t) || " " in t) return null
         return capFirst(t)
     }
 
     private fun tryDzIng(stroke: String): String? {
-        val p = parseStroke(stroke) ?: return null
-        if (p.right.endsWith("TSDZ") || p.right.endsWith("SDZ")) return null
-        for ((parent, _) in peelRight(stroke, "DZ")) {
+        val p = parseStroke(stroke, cfg) ?: return null
+        if (cfg.dzSkipRight.any { p.right.endsWith(it) }) return null
+        for ((parent, _) in peelRight(stroke, "DZ", cfg)) {
             val t = baseGet(parent) ?: continue
             if (!plain(t)) continue
-            return ortho(t, "ing")
+            return ortho(t, "ing", cfg)
         }
         return null
     }
 
     private fun tryRePrefix(stroke: String): String? {
-        val p = parseStroke(stroke) ?: return null
+        val p = parseStroke(stroke, cfg) ?: return null
         if (p.star != "*" || 'R' !in p.right) return null
         val bare = joinStroke(p.copy(star = ""))
-        for ((parent, _) in peelRight(bare, "R")) {
+        for ((parent, _) in peelRight(bare, "R", cfg)) {
             val t = baseGet(parent) ?: continue
             if (!plain(t) || t.startsWith("re")) continue
-            return ortho("re", t)
+            return ortho("re", t, cfg)
         }
         return null
     }
@@ -220,78 +228,83 @@ private data class StrokeParts(
     val right: String,
 )
 
-private val STROKE_RE = Regex(
-    """^(?<pre>[^+#STKPWHRAO*EU0-9-]*)(?<body>(?<hash>#)?(?<left>[STKPWHR0-9]*)(?<a>A?)(?<o>O?)(?<star>\*?)(?<e>E?)(?<u>U?)(?<hyphen>-?)(?<right>[FRPBLGTSDZ]*))$""",
-)
+private class AfterburnerTables(
+    val longestKey: Int,
+    val leftOrder: String,
+    val rightOrder: String,
+    val pinky: String,
+    val pinkyOk: Set<String>,
+    val digits: String,
+    val digitLetters: String,
+    val strokeRe: Regex,
+    val caretWrFixed: Map<String, String>,
+    val rhPunct: List<Pair<String, String>>,
+    val rhAppend: List<Pair<String, String>>,
+    val rhStarAppend: List<Pair<String, String>>,
+    val lhPrepend: List<Pair<String, String>>,
+    val pairSeconds: Map<String, String>,
+    val ortho: Map<String, List<Pair<Regex, String>>>,
+    val pipeline: List<String>,
+    val starEnderClusters: Set<String>,
+    val itSkipRight: List<String>,
+    val dzSkipRight: List<String>,
+) {
+    companion object {
+        fun parse(text: String): AfterburnerTables {
+            val root = JsonVal.parse(text)
+            return AfterburnerTables(
+                longestKey = root.get("longest_key").asInt() ?: 2,
+                leftOrder = root.get("left_order").asString() ?: "STKPWHR",
+                rightOrder = root.get("right_order").asString() ?: "FRPBLGTSDZ",
+                pinky = root.get("pinky").asString() ?: "TSDZ",
+                pinkyOk = root.get("pinky_ok").asList()?.mapNotNull { it.asString() }?.toSet() ?: emptySet(),
+                digits = root.get("digits").asString() ?: "1234506789",
+                digitLetters = root.get("digit_letters").asString() ?: "STPHAOFPLT",
+                strokeRe = Regex(root.get("stroke").asString() ?: throw IllegalArgumentException("afterburner stroke")),
+                caretWrFixed = stringTable(root.get("caret_wr_fixed")),
+                rhPunct = pairList(root.get("rh_punct")),
+                rhAppend = pairList(root.get("rh_append")),
+                rhStarAppend = pairList(root.get("rh_star_append")),
+                lhPrepend = pairList(root.get("lh_prepend")),
+                pairSeconds = stringTable(root.get("pair_seconds")),
+                ortho = orthoTable(root.get("ortho")),
+                pipeline = root.get("pipeline").asList()?.mapNotNull { it.asString() } ?: emptyList(),
+                starEnderClusters = root.get("star_ender_clusters").asList()?.mapNotNull { it.asString() }?.toSet() ?: emptySet(),
+                itSkipRight = root.get("it_skip_right").asList()?.mapNotNull { it.asString() } ?: emptyList(),
+                dzSkipRight = root.get("dz_skip_right").asList()?.mapNotNull { it.asString() } ?: emptyList(),
+            )
+        }
+    }
+}
 
-private const val LEFT_ORDER = "STKPWHR"
-private const val RIGHT_ORDER = "FRPBLGTSDZ"
-private const val PINKY = "TSDZ"
-private val PINKY_OK = setOf("", "T", "S", "D", "Z", "TS", "TD", "SZ", "DZ", "TSDZ")
-private val DIGIT_TO_LETTER = "1234506789".zip("STPHAOFPLT").toMap()
-private val LETTER_TO_DIGIT = "STPHAOFPLT".zip("1234506789").toMap()
+private fun stringTable(value: JsonVal): Map<String, String> {
+    val map = value.asMap() ?: return emptyMap()
+    return map.mapNotNull { (key, item) -> item.asString()?.let { key to it } }.toMap()
+}
 
-private val CARET_WR_FIXED = mapOf(
-    "^WR-F" to "overview",
-    "^WR-L" to "overlay",
-    "^WR*LG" to "overlook",
-    "^WR-FRL" to "overwhelm",
-)
+private fun pairList(value: JsonVal): List<Pair<String, String>> {
+    return value.asList()?.mapNotNull { row ->
+        val list = row.asList() ?: return@mapNotNull null
+        val left = list.getOrNull(0)?.asString() ?: return@mapNotNull null
+        val right = list.getOrNull(1)?.asString() ?: return@mapNotNull null
+        left to right
+    } ?: emptyList()
+}
 
-private val RH_PUNCT = listOf(
-    "RBGS" to ",",
-    "RBGT" to ",",
-    "RBGTS" to "s,",
-    "FPLT" to "{.}",
-)
+private fun orthoTable(value: JsonVal): Map<String, List<Pair<Regex, String>>> {
+    val map = value.asMap() ?: return emptyMap()
+    return map.mapValues { (_, rules) ->
+        rules.asList()?.mapNotNull { row ->
+            val list = row.asList() ?: return@mapNotNull null
+            val pattern = list.getOrNull(0)?.asString() ?: return@mapNotNull null
+            val repl = list.getOrNull(1)?.asString() ?: return@mapNotNull null
+            Regex(pattern) to repl
+        } ?: emptyList()
+    }
+}
 
-private val RH_APPEND = listOf(
-    "PBLGTS" to " something",
-    "TSDZ" to " this",
-    "LGTS" to " that",
-    "RPG" to " these",
-    "FBL" to " those",
-    "BLS" to " their",
-    "RBG" to " your",
-    "FPL" to " them",
-    "PL" to " me",
-    "FR" to " me",
-)
-
-private val RH_STAR_APPEND = listOf(
-    "BLS" to " they're",
-    "RBG" to " your",
-    "FPL" to " them",
-    "PL" to " my",
-    "FR" to " my",
-    "T" to " the",
-)
-
-private val LH_PREPEND = listOf(
-    "PWR" to "before ",
-    "PWH" to "but ",
-    "KPW" to "about ",
-)
-
-private val PAIR_SECONDS = mapOf(
-    "STOZ" to " to ",
-    "SP-Z" to " by ",
-)
-
-private val ORTHO_ING = listOf(
-    Regex("""^(.+)ie$""") to "$1ying",
-    Regex("""^(.+[bcdfghjklmnpqrstuvwxz])e$""") to "$1ing",
-    Regex("""^(.*(?:[bcdfghjklmnprstvwxyz]|qu)[aeiou])([bcdfgklmnprtvz])$""") to "$1$2$2ing",
-)
-
-private val ORTHO_S = listOf(
-    Regex("""^(.*(?:[sz]h?|x))$""") to "$1es",
-    Regex("""^(.*(?:o[aou]|e[ae]|au|[ilnrt])ch)$""") to "$1es",
-    Regex("""^(.+[bcdfghjklmnpqrstvwxz])y$""") to "$1ies",
-)
-
-private fun parseStroke(stroke: String): StrokeParts? {
-    val match = STROKE_RE.matchEntire(stroke) ?: return null
+private fun parseStroke(stroke: String, cfg: AfterburnerTables): StrokeParts? {
+    val match = cfg.strokeRe.matchEntire(stroke) ?: return null
     return StrokeParts(
         pre = match.groups["pre"]?.value.orEmpty(),
         hash = match.groups["hash"]?.value.orEmpty(),
@@ -319,14 +332,14 @@ private fun keysTo(order: String, keys: Set<Char>): String {
     return buildString { for (ch in order) if (ch in keys) append(ch) }
 }
 
-private fun pinkyLegal(right: String): Boolean {
-    return buildString { for (ch in PINKY) if (ch in right) append(ch) } in PINKY_OK
+private fun pinkyLegal(right: String, cfg: AfterburnerTables): Boolean {
+    return buildString { for (ch in cfg.pinky) if (ch in right) append(ch) } in cfg.pinkyOk
 }
 
-private fun peelBank(stroke: String, cluster: String, left: Boolean): List<Pair<String, Int>> {
-    val p = parseStroke(stroke) ?: return emptyList()
+private fun peelBank(stroke: String, cluster: String, left: Boolean, cfg: AfterburnerTables): List<Pair<String, Int>> {
+    val p = parseStroke(stroke, cfg) ?: return emptyList()
     if (cluster.isEmpty()) return emptyList()
-    val order = if (left) LEFT_ORDER else RIGHT_ORDER
+    val order = if (left) cfg.leftOrder else cfg.rightOrder
     val raw = if (left) p.left else p.right
     val sk = raw.toSet()
     val ek = cluster.toSet()
@@ -358,9 +371,11 @@ private fun peelBank(stroke: String, cluster: String, left: Boolean): List<Pair<
     return out
 }
 
-private fun peelRight(stroke: String, cluster: String) = peelBank(stroke, cluster, left = false)
+private fun peelRight(stroke: String, cluster: String, cfg: AfterburnerTables) =
+    peelBank(stroke, cluster, left = false, cfg)
 
-private fun peelLeft(stroke: String, cluster: String) = peelBank(stroke, cluster, left = true)
+private fun peelLeft(stroke: String, cluster: String, cfg: AfterburnerTables) =
+    peelBank(stroke, cluster, left = true, cfg)
 
 private fun combinations(items: List<Char>, size: Int): List<List<Char>> {
     if (size == 0) return listOf(emptyList())
@@ -381,28 +396,33 @@ private fun combinations(items: List<Char>, size: Int): List<List<Char>> {
     return out
 }
 
-private fun digitsToLetters(stroke: String): String {
+private fun digitsToLetters(stroke: String, cfg: AfterburnerTables): String {
+    return remap(stroke, cfg.digits, cfg.digitLetters)
+}
+
+private fun lettersToDigits(stroke: String, cfg: AfterburnerTables): String {
+    return remap(stroke, cfg.digitLetters, cfg.digits)
+}
+
+private fun remap(stroke: String, from: String, to: String): String {
     return buildString(stroke.length) {
-        for (ch in stroke) append(DIGIT_TO_LETTER[ch] ?: ch)
+        for (ch in stroke) {
+            val index = from.indexOf(ch)
+            append(if (index >= 0) to[index] else ch)
+        }
     }
 }
 
-private fun lettersToDigits(stroke: String): String {
-    return buildString(stroke.length) {
-        for (ch in stroke) append(LETTER_TO_DIGIT[ch] ?: ch)
-    }
-}
-
-private fun hasNumberBar(stroke: String): Boolean {
+private fun hasNumberBar(stroke: String, cfg: AfterburnerTables): Boolean {
     if ('#' in stroke) return true
     if (stroke.none { it.isDigit() }) return false
-    val parent = digitsToLetters(stroke)
-    return parent != stroke && lettersToDigits(parent) == stroke
+    val parent = digitsToLetters(stroke, cfg)
+    return parent != stroke && lettersToDigits(parent, cfg) == stroke
 }
 
-private fun stripNumberBar(stroke: String): String? {
-    if (!hasNumberBar(stroke)) return null
-    return if ('#' in stroke) stroke.replaceFirst("#", "").ifEmpty { null } else digitsToLetters(stroke).ifEmpty { null }
+private fun stripNumberBar(stroke: String, cfg: AfterburnerTables): String? {
+    if (!hasNumberBar(stroke, cfg)) return null
+    return if ('#' in stroke) stroke.replaceFirst("#", "").ifEmpty { null } else digitsToLetters(stroke, cfg).ifEmpty { null }
 }
 
 private fun capFirst(text: String): String? {
@@ -420,19 +440,17 @@ private fun wordish(text: String): Boolean {
 
 private fun String.endsWith(options: List<String>): Boolean = options.any { endsWith(it) }
 
-private fun ortho(stem: String, affix: String): String {
+private fun ortho(stem: String, affix: String, cfg: AfterburnerTables): String {
     if (stem.isEmpty() || affix.isEmpty() || ' ' in stem || ' ' in affix) return stem + affix
-    val rules = when (affix) {
-        "ing" -> ORTHO_ING
-        "s" -> ORTHO_S
-        else -> emptyList()
-    }
+    val rules = cfg.ortho[affix].orEmpty()
     for ((pat, repl) in rules) {
         val match = pat.matchEntire(stem) ?: continue
-        return match.destructured.let {
-            repl.replace("$1", match.groupValues.getOrElse(1) { "" })
-                .replace("$2", match.groupValues.getOrElse(2) { "" })
+        var out = repl
+        for (index in match.groupValues.size - 1 downTo 1) {
+            val piece = match.groupValues[index]
+            out = out.replace("$" + index, piece).replace("\\" + index, piece)
         }
+        return out
     }
     return stem + affix
 }

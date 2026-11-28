@@ -11,6 +11,12 @@ internal class JsonVal(private val raw: Any?) {
 
     fun asBool(): Boolean? = raw as? Boolean
 
+    fun asInt(): Int? = when (raw) {
+        is Number -> raw.toInt()
+        is String -> raw.toIntOrNull()
+        else -> null
+    }
+
     fun asList(): List<JsonVal>? {
         val list = raw as? List<*> ?: return null
         return list.map { JsonVal(it) }

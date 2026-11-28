@@ -314,7 +314,13 @@ class LookupRepository(
             val kind = dict.engineKind ?: continue
             val dir = dict.engineDir ?: continue
             val files = HashMap<String, String>()
-            for (name in listOf("jeff_tables.json", "emily_tables.json", "shrimple.yaml")) {
+            for (name in listOf(
+                "jeff_tables.json",
+                "emily_tables.json",
+                "harri_tables.json",
+                "afterburner_tables.json",
+                "shrimple.yaml",
+            )) {
                 val file = File(dir, name)
                 if (file.isFile) files[name] = file.readText()
             }

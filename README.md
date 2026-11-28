@@ -17,7 +17,7 @@ A stroke has one translation. Imported dictionaries are checked in the order the
 
 The built-in dictionary is the Lapwing dictionary from the [lim.au lookup](https://lim.au/#/software/steno-lookup/lapwing/). It includes the briefs `T` and `EUT` for `it`, and `-T` for `the`. In that dictionary `THE` is `they`, not `the`.
 
-Import `lookup-bundle.zip` (the firmware stack: map JSON plus Jeff, Emily, Harri, Shrimple and afterburner as rules, not outline dumps). That turns the built-in Lapwing copy off because Lapwing is already in the bundle. A plain Plover JSON map still imports the old way. An import is checked before the built-in dictionary. Map files are parsed as a stream and inserted in batches inside one transaction. Outline and translation are indexed.
+Import `lookup-bundle.zip` (the firmware stack: map JSON plus Jeff, Emily, Harri, Shrimple and afterburner as rule tables in the zip, not outline dumps). That turns the built-in Lapwing copy off because Lapwing is already in the bundle. A plain Plover JSON map still imports the old way. An import is checked before the built-in dictionary. Map files are parsed as a stream and inserted in batches inside one transaction. Outline and translation are indexed.
 
 Personal dictionaries stay on the device. Do not commit one to this repository.
 

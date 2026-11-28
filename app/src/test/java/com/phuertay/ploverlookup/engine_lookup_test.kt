@@ -26,7 +26,7 @@ class EngineLookupTest {
 
     @Test
     fun harriHashHrgIsEleven() {
-        val engine = HarriEngine()
+        val engine = HarriEngine(resource("harri_tables.json"))
         assertEquals("11", engine.lookup(listOf("#H-RG")))
         assertTrue(engine.reverse("11").contains("#H-RG"))
     }
@@ -40,7 +40,7 @@ class EngineLookupTest {
     @Test
     fun afterburnerHopePlusDzIsHoping() {
         val parents = ParentMaps { stroke -> if (stroke == "HOEP") "hope" else null }
-        val engine = AfterburnerEngine(parents)
+        val engine = AfterburnerEngine(resource("afterburner_tables.json"), parents)
         assertEquals("hoping", engine.lookup(listOf("HOEPDZ")))
         assertEquals("hope to hope", engine.lookup(listOf("HOEP", "STOZ")))
     }

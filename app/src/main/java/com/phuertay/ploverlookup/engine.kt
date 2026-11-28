@@ -27,9 +27,9 @@ fun loadEngine(kind: String, files: Map<String, String>, parents: ParentMaps): E
     return when (kind) {
         "jeff" -> JeffEngine(files.getValue("jeff_tables.json"))
         "emily" -> EmilyEngine(files.getValue("emily_tables.json"))
-        "harri" -> HarriEngine()
+        "harri" -> HarriEngine(files.getValue("harri_tables.json"))
         "shrimple" -> ShrimpleEngine(files.getValue("shrimple.yaml"))
-        "afterburner" -> AfterburnerEngine(parents)
+        "afterburner" -> AfterburnerEngine(files.getValue("afterburner_tables.json"), parents)
         else -> throw IllegalArgumentException("unknown engine $kind")
     }
 }
