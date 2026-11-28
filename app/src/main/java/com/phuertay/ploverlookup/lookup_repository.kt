@@ -1,7 +1,10 @@
 package com.phuertay.ploverlookup
 
 import android.content.Context
+import java.io.BufferedInputStream
+import java.io.File
 import java.io.InputStream
+import java.util.zip.ZipInputStream
 
 private const val OUTLINE_KEY_CHUNK = 500
 private const val LAPWING_DICTIONARY = "Lapwing"
@@ -11,6 +14,7 @@ class LookupRepository(
     private val database: LookupDatabase,
 ) {
     private val dao = database.lookupDao()
+    private var engineCache: Map<Long, Engine>? = null
 
     fun dictionaries(): List<Dictionary> = dao.dictionaries()
 
@@ -31,7 +35,19 @@ class LookupRepository(
     }
 
     fun deleteImported(id: Long) {
-        dao.deleteImported(id)
+        val dict = dao.dictionary(id) ?: return
+        val bundleId = dict.bundleId
+        if (bundleId != null) {
+            dao.deleteBundle(bundleId)
+            File(context.filesDir, "bundles/$bundleId").deleteRecursively()
+        } else {
+            dao.deleteImported(id)
+        }
+        engineCache = null
+        if (dao.dictionaries().none { it.bundleId != null }) {
+            val lapwing = dao.dictionaries().find { it.builtIn && it.name == LAPWING_DICTIONARY }
+            if (lapwing != null) dao.setEnabled(lapwing.id, true)
+        }
     }
 
     fun search(rawQuery: String): LookupResults {
@@ -61,6 +77,7 @@ class LookupRepository(
                 .map { it.toTranslationRow() },
             prefix,
         )
+        absorb(engineTranslationRows(match), exact)
         val prefixOnly = prefix.filterKeys { it !in exact }
         val combined = ArrayList<TranslationRow>(exact.size + prefixOnly.size)
         combined.addAll(exact.values)
@@ -76,17 +93,36 @@ class LookupRepository(
                 exactRows + prefixOnly.values.take(LOOKUP_ROW_LIMIT - exactRows.size)
             }
         }
-        val strokeHits = keepWinners(
-            competitors.filter { it.outlineKey == match.outlineKey },
-            winners,
-        ).map { row ->
-            StrokeHit(row.outline, row.translation, row.dictionaryName)
-        }
         return LookupResults(
-            strokeHits = strokeHits,
+            strokeHits = strokeHits(match.outlineKey),
             translations = groupTranslations(chosen, match.rawTrimmed),
             truncated = truncated,
         )
+    }
+
+    /**
+     * Zip bundle, or a Plover JSON map. `maps.json` / `stack.json` alone are indexes — import the zip.
+     */
+    fun importFile(
+        fileName: String,
+        input: InputStream,
+        builtIn: Boolean,
+        onProgress: (Int) -> Unit,
+    ): Int {
+        val lower = fileName.lowercase()
+        if (lower.endsWith("maps.json") || lower.endsWith("stack.json")) {
+            throw PloverJsonException("Import lookup-bundle.zip, not the index file")
+        }
+        val buffered = BufferedInputStream(input)
+        buffered.mark(8)
+        val header = ByteArray(4)
+        val read = buffered.read(header)
+        buffered.reset()
+        if (read >= 2 && isZipBytes(header)) {
+            return importBundle(buffered, onProgress)
+        }
+        val label = fileName.removeSuffix(".json").removeSuffix(".JSON").ifBlank { "Dictionary" }
+        return importStream(label, buffered, builtIn, onProgress)
     }
 
     /**
@@ -109,6 +145,7 @@ class LookupRepository(
                     enabled = true,
                     entryCount = 0,
                     createdAt = System.currentTimeMillis(),
+                    bundleId = null,
                 ),
             )
             val sink = object : EntryBatchSink {
@@ -136,6 +173,180 @@ class LookupRepository(
             DictionaryImporter().import(input, sink)
         }
         return imported
+    }
+
+    private fun importBundle(input: InputStream, onProgress: (Int) -> Unit): Int {
+        val bundleId = System.currentTimeMillis().toString()
+        val dir = File(context.filesDir, "bundles/$bundleId")
+        dir.mkdirs()
+        try {
+            unzipTo(input, dir)
+            val stackFile = bundleStackFile(dir)
+            val layers = parseBundleStack(stackFile.readText())
+            var imported = 0
+            database.runInTransaction {
+                dao.deleteBundles()
+                for (old in File(context.filesDir, "bundles").listFiles().orEmpty()) {
+                    if (old.name != bundleId) old.deleteRecursively()
+                }
+                dao.dictionaries().find { it.builtIn && it.name == LAPWING_DICTIONARY }?.let {
+                    dao.setEnabled(it.id, false)
+                }
+                for (layer in layers) {
+                    imported += insertBundleLayer(layer, dir, bundleId, onProgress)
+                }
+            }
+            engineCache = null
+            return imported
+        } catch (error: Exception) {
+            dir.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun insertBundleLayer(
+        layer: BundleLayer,
+        dir: File,
+        bundleId: String,
+        onProgress: (Int) -> Unit,
+    ): Int {
+        if (layer.kind == "engine") {
+            val kind = layer.engine ?: engineKindOf(layer.file.orEmpty())
+                ?: throw PloverJsonException("unknown engine ${layer.name}")
+            dao.insertDictionary(
+                Dictionary(
+                    name = layer.name,
+                    builtIn = false,
+                    enabled = true,
+                    entryCount = 0,
+                    createdAt = System.currentTimeMillis(),
+                    engineKind = kind,
+                    engineDir = dir.absolutePath,
+                    bundleId = bundleId,
+                ),
+            )
+            return 0
+        }
+        val mapFile = layer.file ?: throw PloverJsonException("bundle map has no file")
+        val path = File(dir, mapFile)
+        if (!path.isFile) throw PloverJsonException("bundle missing $mapFile")
+        var count = 0
+        val dictionaryId = dao.insertDictionary(
+            Dictionary(
+                name = layer.name,
+                builtIn = false,
+                enabled = true,
+                entryCount = 0,
+                createdAt = System.currentTimeMillis(),
+                bundleId = bundleId,
+            ),
+        )
+        val sink = object : EntryBatchSink {
+            private val seenOutlineKeys = HashSet<String>()
+            override fun begin() {}
+            override fun insert(entries: List<DictionaryEntryDraft>) {
+                val fresh = unseenStrokes(entries, seenOutlineKeys)
+                if (fresh.isNotEmpty()) {
+                    dao.insertEntries(fresh.map { it.toEntry(dictionaryId) })
+                    count += fresh.size
+                }
+                onProgress(count)
+            }
+            override fun commit() {
+                dao.setEntryCount(dictionaryId, count)
+            }
+            override fun rollback() {}
+        }
+        path.inputStream().use { DictionaryImporter().import(it, sink) }
+        return count
+    }
+
+    private fun strokeHits(outlineKey: String): List<StrokeHit> {
+        if (outlineKey.isEmpty()) return emptyList()
+        val strokes = outlineKey.split('/')
+        val engines = loadedEngines()
+        val mapHits = dao.byOutlineKeys(listOf(outlineKey)).associateBy { it.dictionaryId }
+        for (dict in dao.dictionaries()) {
+            if (!dict.enabled) continue
+            val engine = engines[dict.id]
+            if (engine != null) {
+                if (strokes.size > engine.longestKey) continue
+                val text = engine.lookup(strokes) ?: continue
+                return listOf(StrokeHit(strokes.joinToString("/"), text, dict.name))
+            }
+            val row = mapHits[dict.id] ?: continue
+            if (isDeletedStroke(row.translation)) return emptyList()
+            return listOf(StrokeHit(row.outline, row.translation, dict.name))
+        }
+        return emptyList()
+    }
+
+    private fun engineTranslationRows(match: TranslationMatch): List<TranslationRow> {
+        val rows = ArrayList<TranslationRow>()
+        val engines = loadedEngines()
+        for (dict in dao.dictionaries()) {
+            if (!dict.enabled) continue
+            val engine = engines[dict.id] ?: continue
+            val outlines = LinkedHashSet<String>()
+            outlines.addAll(engine.reverse(match.rawTrimmed))
+            if (match.normalized != match.rawTrimmed) outlines.addAll(engine.reverse(match.normalized))
+            for (outline in outlines) {
+                val winner = strokeHits(normalizeOutline(outline))
+                if (winner.none { it.dictionaryName == dict.name }) continue
+                val text = winner.first().translation
+                rows.add(
+                    TranslationRow(
+                        outline = outline,
+                        translation = text,
+                        strokeCount = strokeCount(outline),
+                        dictionaryName = dict.name,
+                    ),
+                )
+            }
+        }
+        return rows
+    }
+
+    private fun loadedEngines(): Map<Long, Engine> {
+        engineCache?.let { return it }
+        val loaded = HashMap<Long, Engine>()
+        for (dict in dao.dictionaries()) {
+            val kind = dict.engineKind ?: continue
+            val dir = dict.engineDir ?: continue
+            val files = HashMap<String, String>()
+            for (name in listOf("jeff_tables.json", "emily_tables.json", "shrimple.yaml")) {
+                val file = File(dir, name)
+                if (file.isFile) files[name] = file.readText()
+            }
+            val parents = LiveParents(dict.id)
+            try {
+                loaded[dict.id] = loadEngine(kind, files, parents)
+            } catch (_: Exception) {
+                // ponytail: skip a layer whose table file is missing rather than fail search
+            }
+        }
+        engineCache = loaded
+        return loaded
+    }
+
+    private inner class LiveParents(private val beforeId: Long) : ParentMaps {
+        override fun get(stroke: String): String? {
+            val key = normalizeOutline(stroke)
+            if (key.isEmpty()) return null
+            val rows = dao.byOutlineKeys(listOf(key)).filter { it.dictionaryId < beforeId }
+            if (rows.isEmpty()) {
+                if (key == stroke) return null
+                val again = dao.byOutlineKeys(listOf(stroke)).filter { it.dictionaryId < beforeId }
+                return pickParent(again)
+            }
+            return pickParent(rows)
+        }
+
+        private fun pickParent(rows: List<RankedEntry>): String? {
+            val winners = winningEntryIds(rows.map { it.toCandidate() })
+            val winner = rows.firstOrNull { it.id in winners } ?: return null
+            return winner.translation
+        }
     }
 
     private fun collect(rows: List<RankedEntry>, target: MutableList<RankedEntry>): Boolean {
@@ -203,4 +414,37 @@ class LookupRepository(
             strokeCount = strokeCount(outline),
         )
     }
+}
+
+private fun unzipTo(input: InputStream, dir: File) {
+    val root = dir.canonicalFile
+    ZipInputStream(input).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            val name = entry.name.replace('\\', '/').trimStart('/')
+            if (name.isEmpty() || name.startsWith("__MACOSX/") || name.endsWith(".DS_Store")) {
+                zip.closeEntry()
+                continue
+            }
+            val target = File(root, name).canonicalFile
+            if (!target.path.startsWith(root.path)) {
+                throw PloverJsonException("bundle zip path escaped")
+            }
+            if (entry.isDirectory) {
+                target.mkdirs()
+            } else {
+                target.parentFile?.mkdirs()
+                target.outputStream().use { zip.copyTo(it) }
+            }
+            zip.closeEntry()
+        }
+    }
+}
+
+private fun bundleStackFile(dir: File): File {
+    val root = File(dir, "stack.json")
+    if (root.isFile) return root
+    val nested = dir.listFiles()?.firstOrNull { it.isDirectory }?.let { File(it, "stack.json") }
+    if (nested != null && nested.isFile) return nested
+    throw PloverJsonException("bundle has no stack.json")
 }

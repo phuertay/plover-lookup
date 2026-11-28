@@ -19,4 +19,10 @@ data class Dictionary(
     val entryCount: Int,
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
+    @ColumnInfo(name = "engine_kind")
+    val engineKind: String? = null,
+    @ColumnInfo(name = "engine_dir")
+    val engineDir: String? = null,
+    @ColumnInfo(name = "bundle_id")
+    val bundleId: String? = null,
 )

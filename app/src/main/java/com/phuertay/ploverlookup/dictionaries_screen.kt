@@ -38,7 +38,7 @@ fun DictionariesScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onBack) { Text("Back") }
-            Button(onClick = onImport, enabled = !importing) { Text("Import JSON") }
+            Button(onClick = onImport, enabled = !importing) { Text("Import") }
         }
         Text(
             "Dictionaries",
@@ -46,7 +46,7 @@ fun DictionariesScreen(
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "The top dictionary wins when several define the same stroke. Imported dictionaries are listed in the order they were added, and the built-in Lapwing dictionary is last. Inside one file, the first entry for a stroke is kept. Personal dictionaries stay on the device.",
+            "The top dictionary wins when several define the same stroke. Import lookup-bundle.zip for the firmware maps plus Jeff, Emily, Harri, Shrimple and afterburner as rules. A plain Plover JSON map still works. Imported dictionaries are listed in the order they were added, and the built-in Lapwing dictionary is last. A bundle already has Lapwing in it, so the built-in copy is turned off. Personal dictionaries stay on the device.",
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -75,7 +75,11 @@ fun DictionariesScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(dictionary.name, style = MaterialTheme.typography.titleMedium)
-                        val kind = if (dictionary.builtIn) "Built in · " else ""
+                        val kind = when {
+                            dictionary.engineKind != null -> "Rules · "
+                            dictionary.builtIn -> "Built in · "
+                            else -> ""
+                        }
                         Text(
                             kind + formatCount(dictionary.entryCount) + " entries",
                             style = MaterialTheme.typography.bodyMedium,

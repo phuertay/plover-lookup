@@ -91,6 +91,8 @@ fun LookupApp(viewModel: LookupViewModel) {
                         onImport = {
                             launcher.launch(
                                 arrayOf(
+                                    "application/zip",
+                                    "application/x-zip-compressed",
                                     "application/json",
                                     "text/plain",
                                     "application/octet-stream",
@@ -159,7 +161,7 @@ private fun LookupScreen(
         SearchField(query, viewModel::setQuery)
         if (query.isBlank()) {
             Text(
-                "Type an outline or a translation. The Lapwing dictionary is built in, and you can import your own from Dictionaries.",
+                "Type an outline or a translation. Import lookup-bundle.zip from Dictionaries for the firmware stack, or a Plover JSON map.",
                 modifier = Modifier.padding(top = 16.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )

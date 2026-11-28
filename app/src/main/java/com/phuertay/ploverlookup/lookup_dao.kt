@@ -27,6 +27,15 @@ interface LookupDao {
     @Query("DELETE FROM dictionary WHERE built_in = 1 AND name = :name")
     fun deleteBuiltIn(name: String)
 
+    @Query("DELETE FROM dictionary WHERE bundle_id IS NOT NULL")
+    fun deleteBundles()
+
+    @Query("DELETE FROM dictionary WHERE bundle_id = :bundleId")
+    fun deleteBundle(bundleId: String)
+
+    @Query("SELECT * FROM dictionary WHERE id = :id")
+    fun dictionary(id: Long): Dictionary?
+
     @Insert
     fun insertEntries(entries: List<Entry>)
 

@@ -1,0 +1,566 @@
+# Shrimple configuration for Javelin
+#
+# This configuration gives a close approximation to Shrimple.
+# There are some differences: Shrimple produces AG -> "ag" and A*G -> ag.
+# This configuration will produce AG -> "ag" and A*G -> "ug" by attaching
+# the unused asterisk to the vowel.
+
+# The name of the dictionary within Javelin.
+name: Shrimple
+maximumOutlineLength: 12
+
+# Starters are the strokes that activate the orthospelling dictionary.
+#
+# Starters have a stroke, mask, and definition.
+# If no mask is provided, then it is assumed full match is required.
+#
+# If a mask is supplied, then the remainder of the starting stroke will be
+# processed using letter rules below.
+starters:
+  - stroke: SHREUFRPL
+    definition: ""
+  - stroke: KWR
+    definition: ""
+  - stroke: KWR*
+    definition: "{^}"
+  - stroke: "+"
+    mask: "+"
+    definition: ""
+  - stroke: "#TPH*"
+    definition: "{-|}"
+  - stroke: KAPS
+    definition: "{<}"
+  - stroke: KA*PS
+    definition: "{<}{^}"
+
+# Translations can be customized by adjusting the list below.
+# The letters are processed in top down priority, with order being a number
+# between 0 and 255 indicating how to cluster the output, so order 2 elements
+# may have higher stroke precedence, but will always be output after order 0
+# and 1.
+# avoidMask, if set, prevents the entry from being used if any of those
+# keys are present.
+# If two or more consecutive entries have the same stroke & avoidMask, then
+# they will all trigger. For example, with the following definition:
+#  - stroke: AEU
+#    data: a
+#    order: 7
+#  - stroke: AEU
+#    data: e
+#    order: 21
+# then pressing AEU will give a in the middle and e at the end of the word.
+letters:
+  - stroke: STKPW
+    data: z
+    order: 0
+  - stroke: SKWR
+    avoidMask: TPH
+    data: j
+    order: 0
+  - stroke: SKHR
+    avoidMask: TPW
+    data: shr
+    order: 0
+  - stroke: STK
+    avoidMask: PW
+    data: dis
+    order: 0
+  - stroke: SHR
+    avoidMask: K
+    data: sl
+    order: 0
+  - stroke: SH
+    avoidMask: KR
+    data: sh
+    order: 0
+  - stroke: SKP*
+    data: "&"
+    order: 0
+  - stroke: "^"
+    data: "{^^}"
+    order: 0
+  - stroke: SR
+    data: v
+    avoidMask: TKPWH
+    order: 0
+  - stroke: S
+    data: s
+    order: 0
+  - stroke: TKPW
+    data: g
+    order: 1
+  - stroke: KWH
+    avoidMask: PH
+    data: y
+    order: 2
+  - stroke: KR
+    avoidMask: TPWH
+    data: c
+    order: 2
+  - stroke: TK
+    data: d
+    order: 1
+  - stroke: PW
+    data: b
+    order: 3
+  - stroke: TPHR
+    data: tpl
+    order: 1
+  - stroke: HR
+    data: l
+    order: 5
+  - stroke: TPH
+    data: n
+    order: 1
+  - stroke: TKR
+    data: dr
+    order: 1
+  - stroke: TP
+    data: f
+    order: 1
+  - stroke: T
+    data: t
+    order: 1
+  - stroke: KP
+    data: x
+    order: 2
+  - stroke: KW
+    data: q
+    order: 2
+  - stroke: KH
+    data: ch
+    order: 2
+  - stroke: K
+    data: k
+    order: 2
+  - stroke: PHR
+    avoidMask: T
+    data: pl
+    order: 3
+  - stroke: PH
+    data: m
+    order: 3
+  - stroke: P
+    data: p
+    order: 3
+  - stroke: W
+    data: w
+    order: 4
+  - stroke: H
+    data: h
+    order: 5
+  - stroke: R
+    data: r
+    order: 6
+
+  # Enders
+  - stroke: "*FTD"
+    data: sted
+    order: 11
+  - stroke: "*FT"
+    data: st
+    order: 11
+  - stroke: "*FPL"
+    data: "{^}"
+    order: 11
+  - stroke: "*FRPB"
+    data: nch
+    order: 11
+  - stroke: -FRPBG
+    data: nk
+    order: 11
+  - stroke: -FRPB
+    data: rch
+    order: 11
+  - stroke: -FRPL
+    data: mpl
+    order: 11
+  - stroke: -FRBL
+    data: mbl
+    order: 11
+  - stroke: -FRP
+    data: mp
+    order: 11
+  - stroke: -FRB
+    data: mb
+    order: 11
+  - stroke: -FRL
+    data: ml
+    order: 11
+  - stroke: -FPB
+    data: fn
+    order: 11
+  - stroke: -FP
+    data: ch
+    order: 11
+  - stroke: -FB
+    data: v
+    order: 11
+  - stroke: -FPL
+    data: "{^}"
+    order: 11
+  - stroke: -FT
+    data: ft
+    order: 11
+  - stroke: -F
+    data: f
+    order: 11
+  - stroke: -RPB
+    data: rn
+    order: 12
+  - stroke: -RBGTS
+    data: rkets
+    order: 12
+  - stroke: -RBGT
+    data: rket
+    order: 12
+  - stroke: -RBG
+    data: rk
+    order: 12
+  - stroke: -RB
+    data: sh
+    order: 12
+  - stroke: -R
+    data: r
+    order: 12
+  - stroke: "*PBG"
+    data: nk
+    order: 13
+  - stroke: "*PZ"
+    data: h
+    order: 13
+  - stroke: -PBLG
+    data: j
+    order: 13
+  - stroke: -PBG
+    data: ng
+    order: 13
+  - stroke: -PB
+    data: n
+    order: 13
+  - stroke: -PL
+    data: m
+    order: 13
+  - stroke: -PS
+    data: h
+    order: 13
+  - stroke: -P
+    data: p
+    order: 13
+  - stroke: -BGTS
+    data: ckets
+    order: 14
+  - stroke: -BGT
+    data: cket
+    order: 14
+  - stroke: -BGS
+    data: x
+    order: 14
+  - stroke: "*BGD"
+    data: cked
+    order: 14
+  - stroke: "*BG"
+    data: ck
+    order: 14
+  - stroke: -BG
+    data: k
+    order: 14
+  - stroke: -B
+    data: b
+    order: 14
+  - stroke: "*LG"
+    data: lk
+    order: 15
+  - stroke: -L
+    data: l
+    order: 15
+  - stroke: -GTS
+    data: ghts
+    order: 16
+  - stroke: -GT
+    data: ght
+    order: 16
+  - stroke: -GS
+    data: tion
+    order: 16
+  - stroke: -G
+    data: g
+    order: 16
+  - stroke: "*TD"
+    data: thed
+    order: 17
+  - stroke: "*T"
+    data: th
+    order: 17
+  - stroke: -TD
+    data: ted
+    order: 17
+  - stroke: -TS
+    data: ts
+    order: 17
+  - stroke: -TZ
+    data: "{^}"
+    order: 17
+  - stroke: -T
+    data: t
+    order: 17
+  - stroke: "*SZ"
+    data: c
+    order: 18
+  - stroke: "*S"
+    data: ce
+    order: 18
+  - stroke: -SD
+    data: e
+    order: 18
+  - stroke: -S
+    data: s
+    order: 18
+  - stroke: "*DZ"
+    data: e
+    order: 19
+  - stroke: "*D"
+    data: "{^y}"
+    order: 19
+  - stroke: -D
+    data: d
+    order: 19
+  - stroke: "*Z"
+    data: z
+    order: 20
+  - stroke: -Z
+    data: "{^s}"
+    order: 20
+
+  # Vowels. A trailing e from Shrimple.py [e] is order 21.
+  - stroke: AO*EU
+    data: uoy
+    order: 7
+  - stroke: AOEU
+    data: i
+    order: 7
+  - stroke: AOEU
+    data: e
+    order: 21
+  - stroke: AOE
+    data: ee
+    order: 7
+  - stroke: AO*
+    data: i
+    order: 7
+  - stroke: A*EU
+    data: ay
+    order: 7
+  - stroke: A*
+    data: u
+    order: 7
+  - stroke: AOU
+    data: u
+    order: 7
+  - stroke: AOU
+    data: e
+    order: 21
+  - stroke: AO
+    data: oo
+    order: 7
+  - stroke: A*U
+    data: ua
+    order: 7
+  - stroke: AEU
+    data: a
+    order: 7
+  - stroke: AEU
+    data: e
+    order: 21
+  - stroke: AE
+    data: ea
+    order: 7
+  - stroke: AU
+    data: au
+    order: 7
+  - stroke: A
+    data: a
+    order: 7
+  - stroke: O*EU
+    data: oy
+    order: 8
+  - stroke: OEU
+    data: oi
+    order: 8
+  - stroke: O*E
+    data: ow
+    order: 8
+  - stroke: OE
+    data: o
+    order: 8
+  - stroke: OE
+    data: e
+    order: 21
+  - stroke: O*U
+    data: ow
+    order: 8
+  - stroke: OU
+    data: ou
+    order: 8
+  - stroke: O*
+    data: e
+    order: 8
+  - stroke: O
+    data: o
+    order: 8
+  - stroke: EU
+    data: i
+    order: 9
+  - stroke: E
+    data: e
+    order: 9
+  - stroke: U
+    data: u
+    order: 10
+
+# Exits determine when orthospelling should stop.
+#
+# Each exit has a mask and a stroke.
+# If no mask is provided, then it is assumed full match is required.
+exits:
+  # Punctuation
+  - stroke: TK-LS     #no space
+  - stroke: S-P       #space
+  - stroke: KPA       #caps
+  - stroke: KPA*      #caps no space
+  - stroke: R-R       #enter
+  - stroke: TP-PL     #.
+  - stroke: TA*B      #can't remember
+  - stroke: TPWA*     #left hand tab
+  - stroke: KW-PL     #?
+  - stroke: TP-BG     #o
+  - stroke: KW-BG     #,
+  - stroke: AEZ       #'s
+  - stroke: A*ES      #s'
+  - stroke: AES       #'s
+  - stroke: HA*ERB    ##
+  - stroke: KWRA*T    #@
+  - stroke: P-P       #.
+  - stroke: H*PB      #-
+  - stroke: TPHO*FRL  #normal
+  - stroke: PW*FP     #control backspace
+  - stroke: EFBG      #escape
+  - stroke: ^*
+  - stroke: ^S
+  - stroke: STKHR     #delete
+  - stroke: TKHR      #backspace
+
+
+  ## Navigation
+  - stroke: STPH-R
+  - stroke: STPH-RB
+  - stroke: STPH-P
+  - stroke: STPH-B
+  - stroke: STPH-BG
+  - stroke: STPH-G
+  - stroke: STPH-FR
+  - stroke: STPH-LG
+  - stroke: PW-FP
+  - stroke: TKA*RB    #dash
+  - stroke: "*"        #delete
+  - stroke: TKUPT
+  - stroke: PREPB     #(
+  - stroke: PR*EPB    #)
+  - stroke: PWR-BGT   #[
+  - stroke: PWR*BGT   #]
+  - stroke: TPR-BGT   #{
+  - stroke: TPR*BGT   #}
+
+  # Left finger exits
+  - mask: "#STKPWHR"
+    stroke: SKWH
+
+  ## Jeff's full phrasing
+  - mask: "#STKPWHR"
+    stroke: SWR     #I
+  - mask: "#STKPWHR"
+    stroke: TWR     #we
+  - mask: "#STKPWHR"
+    stroke: KPWR    #you
+  - mask: "#STKPWHR"
+    stroke: KWHR    #he
+  - mask: "#STKPWHR"
+    stroke: SKWHR   #she
+  - mask: "#STKPWHR"
+    stroke: KPWH    #it
+  - mask: "#STKPWHR"
+    stroke: TWH     #they
+  - mask: "#STKPWHR"
+    stroke: STKH    #this
+  - mask: "#STKPWHR"
+    stroke: STKWH   #these
+  - mask: "#STKPWHR"
+    stroke: STWH    #that
+  - mask: "#STKPWHR"
+    stroke: STHR    #there
+  - mask: "#STKPWHR"
+    stroke: STPHR   #there
+  - mask: "#STKPWHR"
+    stroke: STKPWHR #null
+  - mask: "#STKPWHR"
+    stroke: STWR    #null
+
+  # Left hand chords
+  ## Jeff's full phrasing
+  - mask: "#STKPWHRAO"
+    stroke: SWR         #I
+  - mask: "#STKPWHRAO"
+    stroke: TWR         #we
+  - mask: "#STKPWHRAO"
+    stroke: KPWR        #you
+  - mask: "#STKPWHRAO"
+    stroke: KWHR        #he
+  - mask: "#STKPWHRAO"
+    stroke: SKWHR       #she
+  - mask: "#STKPWHRAO"
+    stroke: KPWH        #it
+  - mask: "#STKPWHRAO"
+    stroke: TWH         #they
+  - mask: "#STKPWHRAO"
+    stroke: STKH        #this
+  - mask: "#STKPWHRAO"
+    stroke: STKWH       #these
+  - mask: "#STKPWHRAO"
+    stroke: STWH        #that
+  - mask: "#STKPWHRAO"
+    stroke: STHR        #there
+  - mask: "#STKPWHRAO"
+    stroke: STPHR       #there
+  - mask: "#STKPWHRAO"
+    stroke: STKPWHR     #null
+  - mask: "#STKPWHRAO"
+    stroke: STWR        #null
+
+  ## Jeff's simple starters
+  - mask: "#STKPWHRAO"
+    stroke: STPA       #if
+  - mask: "#STKPWHRAO"
+    stroke: STHA       #that
+  - mask: "#STKPWHRAO"
+    stroke: SWH       #when
+  - mask: "#STKPWHRAO"
+    stroke: SWHR       #where
+  - mask: "#STKPWHRAO"
+    stroke: SWHA       #what
+  - mask: "#STKPWHRAO"
+    stroke: SWHO       #who
+  - mask: "#STKPWHRAO"
+    stroke: SWHAO     #why
+  - mask: "#STKPWHRAO"
+    stroke: SWHRAO      #how
+  - mask: "#STKPWHRAO"
+    stroke: SPWH       #but
+  - mask: "#STKPWHRAO"
+    stroke: SKP       #and
+  - mask: "#STKPWHRAO"
+    stroke: SKPR       #or
+
+ # Right finger chords
+ ## Emily's stuff (might also have to do this for my phrasing too?)
+  - mask: "*FRPBLGTSZ"
+    stroke: LTZ

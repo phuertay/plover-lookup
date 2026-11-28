@@ -1,0 +1,81 @@
+{
+  "top_wins": [
+    {
+      "kind": "map",
+      "file": "map_00.json",
+      "name": "javelin-additions.json, user.json, javelin-clock.json",
+      "maps": [
+        "javelin-additions.json",
+        "user.json",
+        "javelin-clock.json"
+      ]
+    },
+    {
+      "kind": "engine",
+      "engine": "shrimple",
+      "file": "shrimple.yaml",
+      "name": "shrimple.yaml"
+    },
+    {
+      "kind": "map",
+      "file": "map_01.json",
+      "name": "javelin-abby-left-hand-modifiers.json",
+      "maps": [
+        "javelin-abby-left-hand-modifiers.json"
+      ]
+    },
+    {
+      "kind": "engine",
+      "engine": "jeff",
+      "file": "jeff-phrasing-contracted.py",
+      "name": "jeff-phrasing-contracted.py"
+    },
+    {
+      "kind": "map",
+      "file": "map_02.json",
+      "name": "javelin-emily-modifiers.json",
+      "maps": [
+        "javelin-emily-modifiers.json"
+      ]
+    },
+    {
+      "kind": "engine",
+      "engine": "emily",
+      "file": "emily-symbols.py",
+      "name": "emily-symbols.py"
+    },
+    {
+      "kind": "map",
+      "file": "map_03.json",
+      "name": "javelin-commands.json, commands.json, movement.json, numbers.json",
+      "maps": [
+        "javelin-commands.json",
+        "commands.json",
+        "movement.json",
+        "numbers.json"
+      ]
+    },
+    {
+      "kind": "engine",
+      "engine": "harri",
+      "file": "Harri_numbers.py",
+      "name": "Harri_numbers.py"
+    },
+    {
+      "kind": "map",
+      "file": "map_04.json",
+      "name": "josiah_us.json, lapwing-proper-nouns.json, lapwing-base.json",
+      "maps": [
+        "josiah_us.json",
+        "lapwing-proper-nouns.json",
+        "lapwing-base.json"
+      ]
+    },
+    {
+      "kind": "engine",
+      "engine": "afterburner",
+      "file": "Josiah_afterburner.py",
+      "name": "Josiah_afterburner.py"
+    }
+  ]
+}

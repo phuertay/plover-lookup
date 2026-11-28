@@ -103,7 +103,7 @@ class LookupViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val count = withContext(Dispatchers.IO) {
                     contentResolver.openInputStream(uri)?.use { input ->
-                        repository.importStream(name, input, builtIn = false) { entries ->
+                        repository.importFile(name, input, builtIn = false) { entries ->
                             _import.value = ImportUi.Running(name, entries)
                         }
                     } ?: throw IllegalStateException("Could not open that file")
@@ -133,9 +133,7 @@ class LookupViewModel(application: Application) : AndroidViewModel(application) 
                 val index = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0) {
                     val raw = it.getString(index)
-                    if (!raw.isNullOrBlank()) {
-                        return raw.removeSuffix(".json").removeSuffix(".JSON")
-                    }
+                    if (!raw.isNullOrBlank()) return raw
                 }
             }
         }

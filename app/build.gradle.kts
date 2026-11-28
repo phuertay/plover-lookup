@@ -16,8 +16,8 @@ android {
         applicationId = "com.phuertay.ploverlookup"
         minSdk = 26
         targetSdk = 35
-        versionCode = workflowRun ?: 1
-        versionName = if (workflowRun == null) "1.0" else "1.$workflowRun"
+        versionCode = workflowRun ?: 2
+        versionName = if (workflowRun == null) "2.0" else "2.$workflowRun"
     }
 
     signingConfigs {
@@ -82,5 +82,6 @@ dependencies {
     implementation("androidx.room:room-ktx:$room")
     ksp("androidx.room:room-compiler:$room")
 
+    implementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
 }
