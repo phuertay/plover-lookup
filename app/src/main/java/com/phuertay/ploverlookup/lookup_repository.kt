@@ -262,23 +262,13 @@ class LookupRepository(
     }
 
     private fun strokeHits(outlineKey: String): List<StrokeHit> {
-        if (outlineKey.isEmpty()) return emptyList()
-        val strokes = outlineKey.split('/')
-        val engines = loadedEngines()
-        val mapHits = dao.byOutlineKeys(listOf(outlineKey)).associateBy { it.dictionaryId }
-        for (dict in dao.dictionaries()) {
-            if (!dict.enabled) continue
-            val engine = engines[dict.id]
-            if (engine != null) {
-                if (strokes.size > engine.longestKey) continue
-                val text = engine.lookup(strokes) ?: continue
-                return listOf(StrokeHit(strokes.joinToString("/"), text, dict.name))
-            }
-            val row = mapHits[dict.id] ?: continue
-            if (isDeletedStroke(row.translation)) return emptyList()
-            return listOf(StrokeHit(row.outline, row.translation, dict.name))
-        }
-        return emptyList()
+        val hit = hitOnStack(
+            outlineKey,
+            dao.dictionaries(),
+            dao.byOutlineKeys(listOf(outlineKey)).associateBy { it.dictionaryId },
+            loadedEngines(),
+        ) ?: return emptyList()
+        return listOf(hit)
     }
 
     private fun engineTranslationRows(match: TranslationMatch): List<TranslationRow> {
@@ -310,6 +300,7 @@ class LookupRepository(
     private fun loadedEngines(): Map<Long, Engine> {
         engineCache?.let { return it }
         val loaded = HashMap<Long, Engine>()
+        engineCache = loaded
         for (dict in dao.dictionaries()) {
             val kind = dict.engineKind ?: continue
             val dir = dict.engineDir ?: continue
@@ -331,7 +322,6 @@ class LookupRepository(
                 // ponytail: skip a layer whose table file is missing rather than fail search
             }
         }
-        engineCache = loaded
         return loaded
     }
 
@@ -339,19 +329,20 @@ class LookupRepository(
         override fun get(stroke: String): String? {
             val key = normalizeOutline(stroke)
             if (key.isEmpty()) return null
-            val rows = dao.byOutlineKeys(listOf(key)).filter { it.dictionaryId < beforeId }
-            if (rows.isEmpty()) {
-                if (key == stroke) return null
-                val again = dao.byOutlineKeys(listOf(stroke)).filter { it.dictionaryId < beforeId }
-                return pickParent(again)
-            }
-            return pickParent(rows)
+            resolve(key)?.let { return it }
+            if (key != stroke) return resolve(stroke)
+            return null
         }
 
-        private fun pickParent(rows: List<RankedEntry>): String? {
-            val winners = winningEntryIds(rows.map { it.toCandidate() })
-            val winner = rows.firstOrNull { it.id in winners } ?: return null
-            return winner.translation
+        private fun resolve(outline: String): String? {
+            val engines = engineCache ?: emptyMap()
+            return hitOnStack(
+                outline,
+                dao.dictionaries(),
+                dao.byOutlineKeys(listOf(outline)).associateBy { it.dictionaryId },
+                engines,
+                stopAtId = beforeId,
+            )?.translation
         }
     }
 
@@ -453,4 +444,30 @@ private fun bundleStackFile(dir: File): File {
     val nested = dir.listFiles()?.firstOrNull { it.isDirectory }?.let { File(it, "stack.json") }
     if (nested != null && nested.isFile) return nested
     throw PloverJsonException("bundle has no stack.json")
+}
+
+/** First enabled map or engine that owns [outlineKey]. [stopAtId] is afterburner: parents are everything above it, including engines. */
+internal fun hitOnStack(
+    outlineKey: String,
+    dictionaries: List<Dictionary>,
+    mapByDict: Map<Long, RankedEntry>,
+    engines: Map<Long, Engine>,
+    stopAtId: Long? = null,
+): StrokeHit? {
+    if (outlineKey.isEmpty()) return null
+    val strokes = outlineKey.split('/')
+    for (dict in dictionaries) {
+        if (stopAtId != null && dict.id == stopAtId) break
+        if (!dict.enabled) continue
+        val engine = engines[dict.id]
+        if (engine != null) {
+            if (strokes.size > engine.longestKey) continue
+            val text = engine.lookup(strokes) ?: continue
+            return StrokeHit(strokes.joinToString("/"), text, dict.name)
+        }
+        val row = mapByDict[dict.id] ?: continue
+        if (isDeletedStroke(row.translation)) return null
+        return StrokeHit(row.outline, row.translation, dict.name)
+    }
+    return null
 }

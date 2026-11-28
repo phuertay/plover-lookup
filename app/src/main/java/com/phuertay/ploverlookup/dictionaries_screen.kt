@@ -46,7 +46,7 @@ fun DictionariesScreen(
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "The top dictionary wins when several define the same stroke. Import lookup-bundle.zip for the firmware maps plus Jeff, Emily, Harri, Shrimple and afterburner as rules. A plain Plover JSON map still works. Imported dictionaries are listed in the order they were added, and the built-in Lapwing dictionary is last. A bundle already has Lapwing in it, so the built-in copy is turned off. Personal dictionaries stay on the device.",
+            "The top dictionary wins when several define the same stroke. Import lookup-bundle.zip for the firmware maps plus Jeff, Emily, Harri, Shrimple and afterburner as rules. Each JSON keeps its file name. A plain Plover JSON map still works. Imported dictionaries are listed in the order they were added, and the built-in Lapwing dictionary is last. A bundle already has Lapwing in it, so the built-in copy is turned off. Personal dictionaries stay on the device.",
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

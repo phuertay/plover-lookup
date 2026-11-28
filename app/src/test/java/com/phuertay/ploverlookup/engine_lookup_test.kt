@@ -46,12 +46,37 @@ class EngineLookupTest {
     }
 
     @Test
+    fun afterburnerParentWalkIncludesEngine() {
+        val jeffish = object : Engine {
+            override val longestKey = 1
+            override fun lookup(strokes: List<String>) =
+                if (strokes == listOf("HOEP")) "hope" else null
+        }
+        val dicts = listOf(
+            Dictionary(1, "jeff-phrasing-contracted.py", false, true, 0, 0, "jeff"),
+            Dictionary(2, "Josiah_afterburner.py", false, true, 0, 0, "afterburner"),
+        )
+        val engines = mapOf(1L to jeffish)
+        assertEquals(
+            "hope",
+            hitOnStack("HOEP", dicts, emptyMap(), engines, stopAtId = 2)?.translation,
+        )
+        val afterburner = AfterburnerEngine(resource("afterburner_tables.json")) { stroke ->
+            hitOnStack(stroke, dicts, emptyMap(), engines, stopAtId = 2)?.translation
+        }
+        assertEquals("hoping", afterburner.lookup(listOf("HOEPDZ")))
+    }
+
+    @Test
     fun bundleStackListsFirmwareEngines() {
         val layers = parseBundleStack(resource("stack.json"))
         assertEquals(
             listOf("shrimple", "jeff", "emily", "harri", "afterburner"),
             layers.mapNotNull { it.engine },
         )
+        val maps = layers.filter { it.kind == "map" }
+        assertEquals(maps.map { it.file }, maps.map { it.name })
+        assertTrue(maps.none { "," in it.name })
         assertTrue(isZipBytes(byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4)))
     }
 

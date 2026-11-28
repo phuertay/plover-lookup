@@ -2,11 +2,25 @@
   "top_wins": [
     {
       "kind": "map",
-      "file": "map_00.json",
-      "name": "javelin-additions.json, user.json, javelin-clock.json",
+      "file": "javelin-additions.json",
+      "name": "javelin-additions.json",
       "maps": [
-        "javelin-additions.json",
-        "user.json",
+        "javelin-additions.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "user.json",
+      "name": "user.json",
+      "maps": [
+        "user.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "javelin-clock.json",
+      "name": "javelin-clock.json",
+      "maps": [
         "javelin-clock.json"
       ]
     },
@@ -18,7 +32,7 @@
     },
     {
       "kind": "map",
-      "file": "map_01.json",
+      "file": "javelin-abby-left-hand-modifiers.json",
       "name": "javelin-abby-left-hand-modifiers.json",
       "maps": [
         "javelin-abby-left-hand-modifiers.json"
@@ -32,7 +46,7 @@
     },
     {
       "kind": "map",
-      "file": "map_02.json",
+      "file": "javelin-emily-modifiers.json",
       "name": "javelin-emily-modifiers.json",
       "maps": [
         "javelin-emily-modifiers.json"
@@ -46,12 +60,33 @@
     },
     {
       "kind": "map",
-      "file": "map_03.json",
-      "name": "javelin-commands.json, commands.json, movement.json, numbers.json",
+      "file": "javelin-commands.json",
+      "name": "javelin-commands.json",
       "maps": [
-        "javelin-commands.json",
-        "commands.json",
-        "movement.json",
+        "javelin-commands.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "commands.json",
+      "name": "commands.json",
+      "maps": [
+        "commands.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "movement.json",
+      "name": "movement.json",
+      "maps": [
+        "movement.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "numbers.json",
+      "name": "numbers.json",
+      "maps": [
         "numbers.json"
       ]
     },
@@ -63,11 +98,25 @@
     },
     {
       "kind": "map",
-      "file": "map_04.json",
-      "name": "josiah_us.json, lapwing-proper-nouns.json, lapwing-base.json",
+      "file": "josiah_us.json",
+      "name": "josiah_us.json",
       "maps": [
-        "josiah_us.json",
-        "lapwing-proper-nouns.json",
+        "josiah_us.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "lapwing-proper-nouns.json",
+      "name": "lapwing-proper-nouns.json",
+      "maps": [
+        "lapwing-proper-nouns.json"
+      ]
+    },
+    {
+      "kind": "map",
+      "file": "lapwing-base.json",
+      "name": "lapwing-base.json",
+      "maps": [
         "lapwing-base.json"
       ]
     },
