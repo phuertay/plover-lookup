@@ -36,6 +36,15 @@ interface LookupDao {
     @Query("SELECT * FROM dictionary WHERE id = :id")
     fun dictionary(id: Long): Dictionary?
 
+    @Query(
+        """
+        SELECT outline AS outline, translation AS translation
+        FROM entry
+        WHERE dictionary_id IN (:ids)
+        """,
+    )
+    fun mapEntries(ids: List<Long>): List<StrokeText>
+
     @Insert
     fun insertEntries(entries: List<Entry>)
 

@@ -2,7 +2,7 @@
 
 Personal offline Android app for a Plover dictionary that is too large to open in the browser on a tablet. Search follows the core of the [lim.au Plover lookup](https://lim.au/#/software/steno-lookup/plover/): type an outline or a translation and see the matches.
 
-The app is Kotlin and Jetpack Compose over a local SQLite database. It is not a WebView. It does not sign in, sync, or use the network.
+The app is Kotlin and Jetpack Compose over a local SQLite database, plus CPython (Chaquopy) for `.py` dictionaries. It is not a WebView. It does not sign in, sync, or use the network.
 
 ## Search
 
@@ -17,13 +17,15 @@ A stroke has one translation. Imported dictionaries are checked in the order the
 
 The built-in dictionary is the Lapwing dictionary from the [lim.au lookup](https://lim.au/#/software/steno-lookup/lapwing/). It includes the briefs `T` and `EUT` for `it`, and `-T` for `the`. In that dictionary `THE` is `they`, not `the`.
 
-Import `lookup-bundle.zip` (the firmware stack: each map JSON as its own dictionary, plus Jeff, Emily, Harri, Shrimple and afterburner as rule tables in the zip, not outline dumps). That turns the built-in Lapwing copy off because Lapwing is already in the bundle. A plain Plover JSON map still imports the old way. An import is checked before the built-in dictionary. Map files are parsed as a stream and inserted in batches inside one transaction. Outline and translation are indexed.
+Import a Plover JSON map, a Plover `.py` dictionary, or a zip **bundle** (`stack.toml` plus those files). The phone runs the `.py` with CPython. A bundle turns the built-in Lapwing copy off because Lapwing is already in that zip. Import order is first-stroke-wins; the built-in dictionary is last.
+
+The zip format and how to add another Python dict: [BUNDLE.md](BUNDLE.md). Pack a zip with `python scripts/pack_bundle.py -o lookup-bundle.zip …` (file order = stack order).
 
 Personal dictionaries stay on the device. Do not commit one to this repository.
 
 ## Build
 
-JDK 17 and Android SDK 35.
+JDK 17, Python 3.12 on PATH (Chaquopy `buildPython`), and Android SDK 35.
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug

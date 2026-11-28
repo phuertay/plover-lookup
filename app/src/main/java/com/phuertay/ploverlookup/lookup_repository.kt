@@ -101,7 +101,8 @@ class LookupRepository(
     }
 
     /**
-     * Zip bundle, or a Plover JSON map. `maps.json` / `stack.json` alone are indexes — import the zip.
+     * Zip bundle, a Plover JSON map, or a lone `.py` dictionary.
+     * `stack.toml` / `stack.json` / `maps.json` alone are indexes — import the zip.
      */
     fun importFile(
         fileName: String,
@@ -110,7 +111,7 @@ class LookupRepository(
         onProgress: (Int) -> Unit,
     ): Int {
         val lower = fileName.lowercase()
-        if (lower.endsWith("maps.json") || lower.endsWith("stack.json")) {
+        if (lower.endsWith("maps.json") || lower.endsWith("stack.json") || lower.endsWith("stack.toml")) {
             throw PloverJsonException("Import lookup-bundle.zip, not the index file")
         }
         val buffered = BufferedInputStream(input)
@@ -120,6 +121,9 @@ class LookupRepository(
         buffered.reset()
         if (read >= 2 && isZipBytes(header)) {
             return importBundle(buffered, onProgress)
+        }
+        if (lower.endsWith(".py")) {
+            return importPythonFile(fileName, buffered, onProgress)
         }
         val label = fileName.removeSuffix(".json").removeSuffix(".JSON").ifBlank { "Dictionary" }
         return importStream(label, buffered, builtIn, onProgress)
@@ -181,23 +185,7 @@ class LookupRepository(
         dir.mkdirs()
         try {
             unzipTo(input, dir)
-            val stackFile = bundleStackFile(dir)
-            val layers = parseBundleStack(stackFile.readText())
-            var imported = 0
-            database.runInTransaction {
-                dao.deleteBundles()
-                for (old in File(context.filesDir, "bundles").listFiles().orEmpty()) {
-                    if (old.name != bundleId) old.deleteRecursively()
-                }
-                dao.dictionaries().find { it.builtIn && it.name == LAPWING_DICTIONARY }?.let {
-                    dao.setEnabled(it.id, false)
-                }
-                for (layer in layers) {
-                    imported += insertBundleLayer(layer, dir, bundleId, onProgress)
-                }
-            }
-            engineCache = null
-            return imported
+            return importOpenedBundle(dir, bundleId, onProgress)
         } catch (error: Exception) {
             dir.deleteRecursively()
             throw error
@@ -210,9 +198,10 @@ class LookupRepository(
         bundleId: String,
         onProgress: (Int) -> Unit,
     ): Int {
-        if (layer.kind == "engine") {
-            val kind = layer.engine ?: engineKindOf(layer.file.orEmpty())
-                ?: throw PloverJsonException("unknown engine ${layer.name}")
+        if (layer.python) {
+            val pyName = pythonFileName(layer.file)
+            val pyPath = File(dir, pyName)
+            if (!pyPath.isFile) throw PloverJsonException("bundle missing $pyName")
             dao.insertDictionary(
                 Dictionary(
                     name = layer.name,
@@ -220,14 +209,14 @@ class LookupRepository(
                     enabled = true,
                     entryCount = 0,
                     createdAt = System.currentTimeMillis(),
-                    engineKind = kind,
+                    engineKind = pyName,
                     engineDir = dir.absolutePath,
                     bundleId = bundleId,
                 ),
             )
             return 0
         }
-        val mapFile = layer.file ?: throw PloverJsonException("bundle map has no file")
+        val mapFile = layer.file
         val path = File(dir, mapFile)
         if (!path.isFile) throw PloverJsonException("bundle missing $mapFile")
         var count = 0
@@ -297,29 +286,62 @@ class LookupRepository(
         return rows
     }
 
+    private fun importPythonFile(fileName: String, input: InputStream, onProgress: (Int) -> Unit): Int {
+        val bundleId = System.currentTimeMillis().toString()
+        val dir = File(context.filesDir, "bundles/$bundleId")
+        dir.mkdirs()
+        try {
+            File(dir, fileName).outputStream().use { input.copyTo(it) }
+            File(dir, "stack.toml").writeText("files = [\"$fileName\"]\n")
+            return importOpenedBundle(dir, bundleId, onProgress)
+        } catch (error: Exception) {
+            dir.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun importOpenedBundle(dir: File, bundleId: String, onProgress: (Int) -> Unit): Int {
+        val stackFile = bundleStackFile(dir)
+        val layers = parseBundleStack(stackFile.readText())
+        var imported = 0
+        database.runInTransaction {
+            dao.deleteBundles()
+            for (old in File(context.filesDir, "bundles").listFiles().orEmpty()) {
+                if (old.name != bundleId) old.deleteRecursively()
+            }
+            dao.dictionaries().find { it.builtIn && it.name == LAPWING_DICTIONARY }?.let {
+                dao.setEnabled(it.id, false)
+            }
+            for (layer in layers) {
+                imported += insertBundleLayer(layer, dir, bundleId, onProgress)
+            }
+        }
+        engineCache = null
+        return imported
+    }
+
     private fun loadedEngines(): Map<Long, Engine> {
         engineCache?.let { return it }
         val loaded = HashMap<Long, Engine>()
         engineCache = loaded
-        for (dict in dao.dictionaries()) {
-            val kind = dict.engineKind ?: continue
-            val dir = dict.engineDir ?: continue
-            val files = HashMap<String, String>()
-            for (name in listOf(
-                "jeff_tables.json",
-                "emily_tables.json",
-                "harri_tables.json",
-                "afterburner_tables.json",
-                "shrimple.yaml",
-            )) {
-                val file = File(dir, name)
-                if (file.isFile) files[name] = file.readText()
-            }
+        val dictionaries = dao.dictionaries()
+        for (dict in dictionaries) {
+            val fileName = dict.engineKind ?: continue
+            val dirPath = dict.engineDir ?: continue
+            val dir = File(dirPath)
             val parents = LiveParents(dict.id)
+            val staticParents = HashMap<String, String>()
+            for (row in dictionaries) {
+                if (row.id == dict.id) break
+                if (!row.enabled || row.engineKind != null || row.builtIn) continue
+                for (entry in dao.mapEntries(listOf(row.id))) {
+                    staticParents.putIfAbsent(entry.outline, entry.translation)
+                }
+            }
             try {
-                loaded[dict.id] = loadEngine(kind, files, parents)
+                loaded[dict.id] = loadPythonEngine(context, dir, fileName, staticParents, parents)
             } catch (_: Exception) {
-                // ponytail: skip a layer whose table file is missing rather than fail search
+                // ponytail: skip a layer whose .py failed to import rather than fail search
             }
         }
         return loaded
@@ -439,11 +461,13 @@ private fun unzipTo(input: InputStream, dir: File) {
 }
 
 private fun bundleStackFile(dir: File): File {
-    val root = File(dir, "stack.json")
-    if (root.isFile) return root
-    val nested = dir.listFiles()?.firstOrNull { it.isDirectory }?.let { File(it, "stack.json") }
-    if (nested != null && nested.isFile) return nested
-    throw PloverJsonException("bundle has no stack.json")
+    for (name in listOf("stack.toml", "stack.json")) {
+        val root = File(dir, name)
+        if (root.isFile) return root
+        val nested = dir.listFiles()?.firstOrNull { it.isDirectory }?.let { File(it, name) }
+        if (nested != null && nested.isFile) return nested
+    }
+    throw PloverJsonException("bundle has no stack.toml")
 }
 
 /** First enabled map or engine that owns [outlineKey]. [stopAtId] is afterburner: parents are everything above it, including engines. */

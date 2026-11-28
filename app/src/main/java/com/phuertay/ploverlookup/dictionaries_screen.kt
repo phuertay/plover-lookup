@@ -3,7 +3,6 @@ package com.phuertay.ploverlookup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,7 +45,7 @@ fun DictionariesScreen(
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "The top dictionary wins when several define the same stroke. Import lookup-bundle.zip for the firmware maps plus Jeff, Emily, Harri, Shrimple and afterburner as rules. Each JSON keeps its file name. A plain Plover JSON map still works. Imported dictionaries are listed in the order they were added, and the built-in Lapwing dictionary is last. A bundle already has Lapwing in it, so the built-in copy is turned off. Personal dictionaries stay on the device.",
+            "Top dictionary wins. Import JSON, a Python dict, or a zip bundle.",
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -76,12 +75,12 @@ fun DictionariesScreen(
                     Column(Modifier.weight(1f)) {
                         Text(dictionary.name, style = MaterialTheme.typography.titleMedium)
                         val kind = when {
-                            dictionary.engineKind != null -> "Rules · "
-                            dictionary.builtIn -> "Built in · "
-                            else -> ""
+                            dictionary.engineKind != null -> "Python"
+                            dictionary.builtIn -> "Built in · ${formatCount(dictionary.entryCount)} entries"
+                            else -> "${formatCount(dictionary.entryCount)} entries"
                         }
                         Text(
-                            kind + formatCount(dictionary.entryCount) + " entries",
+                            kind,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

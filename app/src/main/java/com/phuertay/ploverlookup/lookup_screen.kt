@@ -26,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -117,6 +119,10 @@ private fun ImportBanner(state: ImportUi, onDismiss: () -> Unit) {
             }
         }
         is ImportUi.Finished -> {
+            LaunchedEffect(state.name, state.entries) {
+                delay(2_000)
+                onDismiss()
+            }
             Row(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -161,7 +167,7 @@ private fun LookupScreen(
         SearchField(query, viewModel::setQuery)
         if (query.isBlank()) {
             Text(
-                "Type an outline or a translation. Import lookup-bundle.zip from Dictionaries for the firmware stack, or a Plover JSON map.",
+                "Type an outline or a translation.",
                 modifier = Modifier.padding(top = 16.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )

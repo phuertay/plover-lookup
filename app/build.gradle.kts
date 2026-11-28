@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("com.chaquo.python")
 }
 
 android {
@@ -18,6 +19,10 @@ android {
         targetSdk = 35
         versionCode = workflowRun ?: 2
         versionName = if (workflowRun == null) "2.0" else "2.$workflowRun"
+        ndk {
+            // ponytail: phone is arm64; add x86_64 if an emulator build is needed
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
@@ -62,6 +67,14 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        // ponytail: 3.12 is on PATH here and on GitHub; dicts do not need 3.13
+        version = "3.12"
+        buildPython("python")
     }
 }
 

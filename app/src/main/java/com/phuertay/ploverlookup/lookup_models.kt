@@ -4,6 +4,11 @@ import androidx.room.ColumnInfo
 
 const val LOOKUP_ROW_LIMIT = 500
 
+data class StrokeText(
+    @ColumnInfo(name = "outline") val outline: String,
+    @ColumnInfo(name = "translation") val translation: String,
+)
+
 data class StrokeHit(
     @ColumnInfo(name = "outline") val outline: String,
     @ColumnInfo(name = "translation") val translation: String,
