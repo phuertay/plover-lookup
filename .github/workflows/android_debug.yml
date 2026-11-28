@@ -62,20 +62,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          notes="Version code ${GITHUB_RUN_NUMBER}. Install plover-lookup.apk over the previous build."
-          if gh release view sideload >/dev/null 2>&1; then
-            gh release upload sideload plover-lookup.apk --clobber
-            gh release edit sideload --notes "$notes" --latest
-          else
-            gh release create sideload plover-lookup.apk --title "Plover lookup" --notes "$notes" --latest
-          fi
+          tag="v2.${GITHUB_RUN_NUMBER}"
+          notes="Version ${tag}. Install plover-lookup.apk over the previous build."
+          gh release create "$tag" plover-lookup.apk --title "Plover lookup ${tag}" --notes "$notes" --latest
 
       - name: Show the APK on this run
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           {
             echo "## plover-lookup.apk"
-            echo "[Download plover-lookup.apk](https://github.com/${GITHUB_REPOSITORY}/releases/download/sideload/plover-lookup.apk)"
+            echo "[Download plover-lookup.apk](https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/plover-lookup.apk)"
             echo ""
-            echo "Version code ${GITHUB_RUN_NUMBER}. This link is the APK file."
+            echo "Version 2.${GITHUB_RUN_NUMBER}. This link is the latest APK."
           } >> "$GITHUB_STEP_SUMMARY"
