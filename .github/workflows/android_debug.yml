@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="v2.${GITHUB_RUN_NUMBER}"
-          notes="Plover lookup reads the same dictionaries as Plover: JSON maps and Python dictionaries. Import a .json, a .py, or a zip of both. The top dictionary wins. On the PC where Plover is installed, double-click Make bundle.bat. It finds plover.cfg, reads your dictionary list, and leaves lookup-bundle.zip on the Desktop. Import that zip in the app. Version ${tag}. Install plover-lookup.apk over the previous build."
+          notes="Plover lookup reads the same dictionaries as Plover: JSON maps and Python dictionaries. Import a .json, a .py, or a zip of both. The top dictionary wins. The zip format is BUNDLE.md. On the PC where Plover is installed, double-click Make bundle.bat. It finds plover.cfg, reads the enabled dictionaries, and leaves lookup-bundle.zip on the Desktop. Import that zip in the app. Version ${tag}. Install plover-lookup.apk over the previous build."
           gh release create "$tag" plover-lookup.apk --title "Plover lookup ${tag}" --notes "$notes" --latest
           # one current release; drop every other tag and old workflow runs
           while read -r old; do
