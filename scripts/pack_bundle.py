@@ -11,6 +11,8 @@ import configparser
 import ctypes
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
@@ -91,23 +93,105 @@ def pack(paths: list[Path], dest: Path) -> None:
     print(f"layers {len(layers)} {dest}")
 
 
-def find_plover_config() -> Path:
+def plover_install_dirs() -> list[Path]:
+    found: list[Path] = []
+    for name in ("plover", "plover.exe"):
+        hit = shutil.which(name)
+        if hit:
+            found.append(Path(hit).resolve().parent)
+    if os.name == "nt":
+        roots: list[Path] = []
+        for key in ("ProgramFiles", "ProgramFiles(x86)"):
+            value = os.environ.get(key)
+            if value:
+                roots.append(Path(value) / "Open Steno Project")
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            roots.append(Path(local) / "Programs" / "Open Steno Project")
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for child in root.iterdir():
+                if child.is_dir() and "plover" in child.name.casefold():
+                    found.append(child)
+    seen: set[str] = set()
+    unique: list[Path] = []
+    for directory in found:
+        key = str(directory).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(directory)
+    return unique
+
+
+def config_from_install(install: Path) -> Path | None:
+    """Ask that Plover for its plover.cfg. Same rule as plover.oslayer.config."""
+    py_name = "python.exe" if os.name == "nt" else "python"
+    py = install / "data" / py_name
+    if not py.is_file():
+        portable = install / "plover.cfg"
+        return portable if portable.is_file() else None
+    try:
+        out = subprocess.run(
+            [str(py), "-c", "import plover.oslayer.config as c; print(c.CONFIG_FILE)"],
+            cwd=install,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0 or not out.stdout.strip():
+        return None
+    path = Path(out.stdout.strip().splitlines()[-1])
+    return path if path.is_file() else None
+
+
+def config_candidates(env: os._Environ[str] | dict[str, str] | None = None) -> list[Path]:
+    """Places Plover has used. First existing file wins when the install cannot be asked.
+
+    Windows joins app author and app name, so the file is plover/plover/plover.cfg
+    under Local (this embed) or Roaming (stock appdirs). Linux and macOS use one
+    plover directory under the XDG or Application Support root.
+    """
+    env = os.environ if env is None else env
+    home = Path(env.get("USERPROFILE") or env.get("HOME") or str(Path.home()))
     candidates: list[Path] = []
-    env = os.environ.get("PLOVER_CONFIG")
-    if env:
-        candidates.append(Path(env))
-    local = os.environ.get("LOCALAPPDATA")
+    local = env.get("LOCALAPPDATA")
+    roaming = env.get("APPDATA")
     if local:
         candidates.append(Path(local) / "plover" / "plover" / "plover.cfg")
-    appdata = os.environ.get("APPDATA")
-    if appdata:
-        candidates.append(Path(appdata) / "plover" / "plover.cfg")
-    home = Path.home()
-    candidates.append(home / ".config" / "plover" / "plover.cfg")
+        candidates.append(Path(local) / "plover" / "plover.cfg")
+    if roaming:
+        candidates.append(Path(roaming) / "plover" / "plover" / "plover.cfg")
+        candidates.append(Path(roaming) / "plover" / "plover.cfg")
+    xdg_config = env.get("XDG_CONFIG_HOME")
+    xdg_data = env.get("XDG_DATA_HOME")
+    candidates.append(Path(xdg_config) / "plover" / "plover.cfg" if xdg_config else home / ".config" / "plover" / "plover.cfg")
+    candidates.append(Path(xdg_data) / "plover" / "plover.cfg" if xdg_data else home / ".local" / "share" / "plover" / "plover.cfg")
     candidates.append(home / "Library" / "Application Support" / "plover" / "plover.cfg")
-    for path in candidates:
+    return candidates
+
+
+def first_file(paths: list[Path]) -> Path | None:
+    for path in paths:
         if path.is_file():
             return path
+    return None
+
+
+def find_plover_config() -> Path:
+    env_file = os.environ.get("PLOVER_CONFIG")
+    if env_file and Path(env_file).is_file():
+        return Path(env_file)
+    from_install = [path for install in plover_install_dirs() if (path := config_from_install(install))]
+    if from_install:
+        return max(from_install, key=lambda path: path.stat().st_mtime)
+    found = first_file(config_candidates())
+    if found is not None:
+        return found
     raise SystemExit("Plover config not found. Install Plover, or set PLOVER_CONFIG.")
 
 
@@ -202,6 +286,18 @@ def self_check() -> None:
             names = zf.namelist()
         assert "user.json" in names and "emily-symbols.py" in names
         assert "off.json" not in names and "skip.rtf" not in names
+        local = root / "Local"
+        roaming = root / "Roaming"
+        (roaming / "plover" / "plover").mkdir(parents=True)
+        roaming_cfg = roaming / "plover" / "plover" / "plover.cfg"
+        roaming_cfg.write_text("[System]\nname = English Stenotype\n", encoding="utf-8")
+        env = {"APPDATA": str(roaming), "USERPROFILE": str(root), "HOME": str(root)}
+        assert first_file(config_candidates(env)) == roaming_cfg
+        (local / "plover" / "plover").mkdir(parents=True)
+        local_cfg = local / "plover" / "plover" / "plover.cfg"
+        local_cfg.write_text("[System]\nname = English Stenotype\n", encoding="utf-8")
+        env["LOCALAPPDATA"] = str(local)
+        assert first_file(config_candidates(env)) == local_cfg
     print("ok")
 
 
@@ -219,7 +315,9 @@ def main() -> None:
     if args.files and not args.from_plover:
         pack([path for path in args.files], dest)
         return
-    paths = plover_dictionary_paths()
+    cfg = find_plover_config()
+    print(f"plover.cfg: {cfg}")
+    paths = plover_dictionary_paths(cfg)
     for path in paths:
         print(path.name)
     pack(paths, dest)
