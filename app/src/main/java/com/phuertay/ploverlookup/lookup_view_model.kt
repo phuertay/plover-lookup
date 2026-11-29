@@ -89,6 +89,15 @@ class LookupViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun reorder(ids: List<Long>) {
+        if (ids == _dictionaries.value.map { it.id }) return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.reorder(ids)
+            _dictionaries.value = repository.dictionaries()
+            _results.value = repository.search(_query.value)
+        }
+    }
+
     fun dismissImportMessage() {
         if (_import.value is ImportUi.Running) return
         _import.value = ImportUi.Idle

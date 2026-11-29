@@ -1,12 +1,15 @@
 package com.phuertay.ploverlookup
 
 import org.json.JSONObject
+import java.io.File
 
 data class BundleLayer(
     val file: String,
     val name: String,
     val python: Boolean,
 )
+
+private val INDEX_NAMES = setOf("stack.toml", "stack.json", "maps.json")
 
 fun parseBundleStack(text: String): List<BundleLayer> {
     val trimmed = text.trimStart()
@@ -15,8 +18,47 @@ fun parseBundleStack(text: String): List<BundleLayer> {
     return layers
 }
 
+fun bundleLayers(dir: File, zipNames: List<String>): List<BundleLayer> {
+    val stack = bundleStackFile(dir)
+    val layers = if (stack != null) parseBundleStack(stack.readText()) else layersFromNames(zipNames)
+    if (layers.isEmpty()) throw PloverJsonException("bundle has no dictionaries")
+    return layers
+}
+
+fun layersFromNames(names: List<String>): List<BundleLayer> {
+    val layers = ArrayList<BundleLayer>()
+    val seen = HashSet<String>()
+    for (raw in names) {
+        val name = raw.replace('\\', '/').substringAfterLast('/')
+        val lower = name.lowercase()
+        if (lower in INDEX_NAMES || lower.endsWith("_tables.json")) continue
+        if (!(lower.endsWith(".json") || lower.endsWith(".py"))) continue
+        if (!seen.add(lower)) continue
+        layers.add(BundleLayer(file = name, name = name, python = isPythonDict(name)))
+    }
+    return layers
+}
+
+fun bundleFile(dir: File, name: String): File {
+    val direct = File(dir, name)
+    if (direct.isFile) return direct
+    val want = name.replace('\\', '/').substringAfterLast('/')
+    return dir.walkTopDown().firstOrNull { it.isFile && it.name == want }
+        ?: throw PloverJsonException("bundle missing $name")
+}
+
 fun isZipBytes(header: ByteArray): Boolean {
     return header.size >= 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()
+}
+
+internal fun bundleStackFile(dir: File): File? {
+    for (name in listOf("stack.toml", "stack.json", "maps.json")) {
+        val root = File(dir, name)
+        if (root.isFile) return root
+        val nested = dir.listFiles()?.firstOrNull { it.isDirectory }?.let { File(it, name) }
+        if (nested != null && nested.isFile) return nested
+    }
+    return null
 }
 
 private fun parseTomlStack(text: String): List<BundleLayer> {

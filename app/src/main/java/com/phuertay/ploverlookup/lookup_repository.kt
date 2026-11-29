@@ -32,6 +32,14 @@ class LookupRepository(
 
     fun setEnabled(id: Long, enabled: Boolean) {
         dao.setEnabled(id, enabled)
+        engineCache = null
+    }
+
+    fun reorder(ids: List<Long>) {
+        database.runInTransaction {
+            ids.forEachIndexed { index, id -> dao.setSortOrder(id, index) }
+        }
+        engineCache = null
     }
 
     fun deleteImported(id: Long) {
@@ -66,18 +74,19 @@ class LookupRepository(
         candidateKeys.add(match.outlineKey)
         for (row in exactRaw) candidateKeys.add(row.outlineKey)
         for (row in prefixRaw) candidateKeys.add(row.outlineKey)
+        val stackIndex = dao.dictionaries().withIndex().associate { it.value.id to it.index }
         val competitors = entriesForKeys(candidateKeys)
-        val winners = winningEntryIds(competitors.map { it.toCandidate() })
+        val winners = winningEntryIds(competitors.map { it.toCandidate(stackIndex) })
         val exact = LinkedHashMap<String, TranslationRow>()
-        absorb(keepWinners(exactRaw, winners).map { it.toTranslationRow() }, exact)
+        absorb(keepWinners(exactRaw, winners).map { it.toTranslationRow(stackIndex) }, exact)
         val prefix = LinkedHashMap<String, TranslationRow>()
         absorb(
             keepWinners(prefixRaw, winners)
                 .filter { translationStartsWithQuery(it.translation, match.rawTrimmed) }
-                .map { it.toTranslationRow() },
+                .map { it.toTranslationRow(stackIndex) },
             prefix,
         )
-        absorb(engineTranslationRows(match), exact)
+        absorb(engineTranslationRows(match, stackIndex), exact)
         val prefixOnly = prefix.filterKeys { it !in exact }
         val combined = ArrayList<TranslationRow>(exact.size + prefixOnly.size)
         combined.addAll(exact.values)
@@ -150,6 +159,7 @@ class LookupRepository(
                     entryCount = 0,
                     createdAt = System.currentTimeMillis(),
                     bundleId = null,
+                    sortOrder = insertPosition(builtIn),
                 ),
             )
             val sink = object : EntryBatchSink {
@@ -184,8 +194,8 @@ class LookupRepository(
         val dir = File(context.filesDir, "bundles/$bundleId")
         dir.mkdirs()
         try {
-            unzipTo(input, dir)
-            return importOpenedBundle(dir, bundleId, onProgress)
+            val zipNames = unzipTo(input, dir)
+            return importOpenedBundle(dir, bundleId, zipNames, onProgress)
         } catch (error: Exception) {
             dir.deleteRecursively()
             throw error
@@ -196,12 +206,12 @@ class LookupRepository(
         layer: BundleLayer,
         dir: File,
         bundleId: String,
+        sortOrder: Int,
         onProgress: (Int) -> Unit,
     ): Int {
         if (layer.python) {
             val pyName = pythonFileName(layer.file)
-            val pyPath = File(dir, pyName)
-            if (!pyPath.isFile) throw PloverJsonException("bundle missing $pyName")
+            val pyPath = bundleFile(dir, pyName)
             dao.insertDictionary(
                 Dictionary(
                     name = layer.name,
@@ -210,15 +220,14 @@ class LookupRepository(
                     entryCount = 0,
                     createdAt = System.currentTimeMillis(),
                     engineKind = pyName,
-                    engineDir = dir.absolutePath,
+                    engineDir = pyPath.parentFile?.absolutePath ?: dir.absolutePath,
                     bundleId = bundleId,
+                    sortOrder = sortOrder,
                 ),
             )
             return 0
         }
-        val mapFile = layer.file
-        val path = File(dir, mapFile)
-        if (!path.isFile) throw PloverJsonException("bundle missing $mapFile")
+        val path = bundleFile(dir, layer.file)
         var count = 0
         val dictionaryId = dao.insertDictionary(
             Dictionary(
@@ -228,6 +237,7 @@ class LookupRepository(
                 entryCount = 0,
                 createdAt = System.currentTimeMillis(),
                 bundleId = bundleId,
+                sortOrder = sortOrder,
             ),
         )
         val sink = object : EntryBatchSink {
@@ -260,7 +270,10 @@ class LookupRepository(
         return listOf(hit)
     }
 
-    private fun engineTranslationRows(match: TranslationMatch): List<TranslationRow> {
+    private fun engineTranslationRows(
+        match: TranslationMatch,
+        stackIndex: Map<Long, Int>,
+    ): List<TranslationRow> {
         val rows = ArrayList<TranslationRow>()
         val engines = loadedEngines()
         for (dict in dao.dictionaries()) {
@@ -279,6 +292,7 @@ class LookupRepository(
                         translation = text,
                         strokeCount = strokeCount(outline),
                         dictionaryName = dict.name,
+                        stackIndex = stackIndex[dict.id] ?: Int.MAX_VALUE,
                     ),
                 )
             }
@@ -292,17 +306,20 @@ class LookupRepository(
         dir.mkdirs()
         try {
             File(dir, fileName).outputStream().use { input.copyTo(it) }
-            File(dir, "stack.toml").writeText("files = [\"$fileName\"]\n")
-            return importOpenedBundle(dir, bundleId, onProgress)
+            return importOpenedBundle(dir, bundleId, listOf(fileName), onProgress)
         } catch (error: Exception) {
             dir.deleteRecursively()
             throw error
         }
     }
 
-    private fun importOpenedBundle(dir: File, bundleId: String, onProgress: (Int) -> Unit): Int {
-        val stackFile = bundleStackFile(dir)
-        val layers = parseBundleStack(stackFile.readText())
+    private fun importOpenedBundle(
+        dir: File,
+        bundleId: String,
+        zipNames: List<String>,
+        onProgress: (Int) -> Unit,
+    ): Int {
+        val layers = bundleLayers(dir, zipNames)
         var imported = 0
         database.runInTransaction {
             dao.deleteBundles()
@@ -312,12 +329,25 @@ class LookupRepository(
             dao.dictionaries().find { it.builtIn && it.name == LAPWING_DICTIONARY }?.let {
                 dao.setEnabled(it.id, false)
             }
-            for (layer in layers) {
-                imported += insertBundleLayer(layer, dir, bundleId, onProgress)
+            val leftover = dao.dictionaries()
+            for ((index, layer) in layers.withIndex()) {
+                imported += insertBundleLayer(layer, dir, bundleId, index, onProgress)
+            }
+            leftover.forEachIndexed { index, dict ->
+                dao.setSortOrder(dict.id, layers.size + index)
             }
         }
         engineCache = null
         return imported
+    }
+
+    private fun insertPosition(builtIn: Boolean): Int {
+        val dicts = dao.dictionaries()
+        if (dicts.isEmpty()) return 0
+        if (builtIn) return dicts.maxOf { it.sortOrder } + 1
+        val pos = dicts.find { it.builtIn }?.sortOrder ?: (dicts.maxOf { it.sortOrder } + 1)
+        dao.bumpSortOrder(pos)
+        return pos
     }
 
     private fun loadedEngines(): Map<Long, Engine> {
@@ -403,22 +433,24 @@ class LookupRepository(
         }
     }
 
-    private fun RankedEntry.toCandidate(): StrokeCandidate {
+    private fun RankedEntry.toCandidate(stackIndex: Map<Long, Int>): StrokeCandidate {
         return StrokeCandidate(
             id = id,
             outlineKey = outlineKey,
             translation = translation,
             builtIn = builtIn,
             dictionaryId = dictionaryId,
+            stackIndex = stackIndex[dictionaryId] ?: Int.MAX_VALUE,
         )
     }
 
-    private fun RankedEntry.toTranslationRow(): TranslationRow {
+    private fun RankedEntry.toTranslationRow(stackIndex: Map<Long, Int>): TranslationRow {
         return TranslationRow(
             outline = outline,
             translation = translation,
             strokeCount = strokeCount,
             dictionaryName = dictionaryName,
+            stackIndex = stackIndex[dictionaryId] ?: Int.MAX_VALUE,
         )
     }
 
@@ -435,7 +467,8 @@ class LookupRepository(
     }
 }
 
-private fun unzipTo(input: InputStream, dir: File) {
+private fun unzipTo(input: InputStream, dir: File): List<String> {
+    val names = ArrayList<String>()
     val root = dir.canonicalFile
     ZipInputStream(input).use { zip ->
         while (true) {
@@ -454,20 +487,12 @@ private fun unzipTo(input: InputStream, dir: File) {
             } else {
                 target.parentFile?.mkdirs()
                 target.outputStream().use { zip.copyTo(it) }
+                names.add(name)
             }
             zip.closeEntry()
         }
     }
-}
-
-private fun bundleStackFile(dir: File): File {
-    for (name in listOf("stack.toml", "stack.json")) {
-        val root = File(dir, name)
-        if (root.isFile) return root
-        val nested = dir.listFiles()?.firstOrNull { it.isDirectory }?.let { File(it, name) }
-        if (nested != null && nested.isFile) return nested
-    }
-    throw PloverJsonException("bundle has no stack.toml")
+    return names
 }
 
 /** First enabled map or engine that owns [outlineKey]. [stopAtId] is afterburner: parents are everything above it, including engines. */

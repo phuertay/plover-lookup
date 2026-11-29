@@ -62,6 +62,15 @@ class StrokePriorityTest {
     }
 
     @Test
+    fun listOrderWinsOverDictionaryId() {
+        val entries = listOf(
+            entry(1, "THE", "the", dictionaryId = 1, stackIndex = 1),
+            entry(2, "THE", "thee", dictionaryId = 2, stackIndex = 0),
+        )
+        assertEquals("thee", translationFor("THE", entries))
+    }
+
+    @Test
     fun importedDictionaryWinsOverTheBuiltInSample() {
         val entries = listOf(
             entry(1, "THE", "the", dictionaryId = 1, builtIn = true, dictionaryName = "Sample"),
@@ -123,8 +132,9 @@ class StrokePriorityTest {
         dictionaryId: Long = 1,
         builtIn: Boolean = false,
         dictionaryName: String = "Dictionary $dictionaryId",
+        stackIndex: Int? = null,
     ): DictEntry {
-        return DictEntry(id, outline, translation, dictionaryId, builtIn, dictionaryName)
+        return DictEntry(id, outline, translation, dictionaryId, builtIn, dictionaryName, stackIndex)
     }
 
     private data class DictEntry(
@@ -134,8 +144,16 @@ class StrokePriorityTest {
         val dictionaryId: Long,
         val builtIn: Boolean,
         val dictionaryName: String,
+        val stackIndex: Int?,
     ) {
         val outlineKey: String = normalizeOutline(outline)
-        val candidate = StrokeCandidate(id, outlineKey, translation, builtIn, dictionaryId)
+        val candidate = StrokeCandidate(
+            id,
+            outlineKey,
+            translation,
+            builtIn,
+            dictionaryId,
+            stackIndex = stackIndex ?: if (builtIn) Int.MAX_VALUE else dictionaryId.toInt(),
+        )
     }
 }

@@ -25,4 +25,6 @@ data class Dictionary(
     val engineDir: String? = null,
     @ColumnInfo(name = "bundle_id")
     val bundleId: String? = null,
+    @ColumnInfo(name = "sort_order")
+    val sortOrder: Int = 0,
 )

@@ -9,7 +9,7 @@ interface LookupDao {
     @Query("SELECT COUNT(*) FROM dictionary")
     fun dictionaryCount(): Int
 
-    @Query("SELECT * FROM dictionary ORDER BY built_in ASC, id ASC")
+    @Query("SELECT * FROM dictionary ORDER BY sort_order ASC, id ASC")
     fun dictionaries(): List<Dictionary>
 
     @Insert
@@ -17,6 +17,12 @@ interface LookupDao {
 
     @Query("UPDATE dictionary SET enabled = :enabled WHERE id = :id")
     fun setEnabled(id: Long, enabled: Boolean)
+
+    @Query("UPDATE dictionary SET sort_order = :sortOrder WHERE id = :id")
+    fun setSortOrder(id: Long, sortOrder: Int)
+
+    @Query("UPDATE dictionary SET sort_order = sort_order + 1 WHERE sort_order >= :from")
+    fun bumpSortOrder(from: Int)
 
     @Query("UPDATE dictionary SET entry_count = :entryCount WHERE id = :id")
     fun setEntryCount(id: Long, entryCount: Int)

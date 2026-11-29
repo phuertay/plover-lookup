@@ -20,6 +20,7 @@ data class TranslationRow(
     @ColumnInfo(name = "translation") val translation: String,
     @ColumnInfo(name = "stroke_count") val strokeCount: Int,
     @ColumnInfo(name = "dictionary_name") val dictionaryName: String,
+    val stackIndex: Int = 0,
 )
 
 data class RankedEntry(
@@ -100,6 +101,7 @@ fun groupTranslations(rows: List<TranslationRow>, rawQuery: String = ""): List<T
         compareBy(
             { translationRank(it.translation, rawQuery) },
             { it.strokeCount },
+            { it.stackIndex },
             { it.translation.lowercase() },
             { it.translation },
             { it.outline },

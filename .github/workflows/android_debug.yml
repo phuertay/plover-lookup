@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   debug_apk:
@@ -65,6 +66,17 @@ jobs:
           tag="v2.${GITHUB_RUN_NUMBER}"
           notes="Version ${tag}. Install plover-lookup.apk over the previous build."
           gh release create "$tag" plover-lookup.apk --title "Plover lookup ${tag}" --notes "$notes" --latest
+          # one current release; drop every other tag and old workflow runs
+          while read -r old; do
+            [ -z "${old}" ] && continue
+            [ "${old}" = "${tag}" ] && continue
+            gh release delete "${old}" --yes --cleanup-tag || true
+          done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          while read -r run_id; do
+            [ -z "${run_id}" ] && continue
+            [ "${run_id}" = "${GITHUB_RUN_ID}" ] && continue
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" || true
+          done < <(gh run list --limit 500 --json databaseId --jq '.[].databaseId')
 
       - name: Show the APK on this run
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

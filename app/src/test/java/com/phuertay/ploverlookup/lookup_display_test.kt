@@ -71,6 +71,22 @@ class LookupDisplayTest {
     }
 
     @Test
+    fun stackOrderPutsLapwingBeforeAfterburnerForTheSameWord() {
+        val groups = groupTranslations(
+            listOf(
+                TranslationRow("HOEPDZ", "hoping", 1, "Josiah_afterburner.py", stackIndex = 16),
+                TranslationRow("HOEPG", "hoping", 1, "lapwing-base.json", stackIndex = 15),
+            ),
+            "hoping",
+        )
+        val lines = translationLines(groups)
+        assertEquals(
+            listOf("HOEPG" to "lapwing-base.json", "HOEPDZ" to "Josiah_afterburner.py"),
+            lines.single().outlines.map { it.outline to it.dictionaryName },
+        )
+    }
+
+    @Test
     fun searchSelectsTheQuerySoTheNextWordReplacesIt() {
         val selected = selectQueryForReplacement(
             TextFieldValue(

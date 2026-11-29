@@ -55,6 +55,25 @@ class EngineLookupTest {
     }
 
     @Test
+    fun zipOrderWhenStackFileIsMissing() {
+        val layers = layersFromNames(
+            listOf(
+                "user.json",
+                "shrimple.yaml",
+                "jeff-phrasing-contracted.py",
+                "stack.toml",
+                "lapwing-base.json",
+                "__pycache__/x.pyc",
+            ),
+        )
+        assertEquals(
+            listOf("user.json", "jeff-phrasing-contracted.py", "lapwing-base.json"),
+            layers.map { it.file },
+        )
+        assertEquals(listOf(false, true, false), layers.map { it.python })
+    }
+
+    @Test
     fun afterburnerParentWalkIncludesEngine() {
         val jeffish = object : Engine {
             override val longestKey = 1

@@ -3,10 +3,9 @@ package com.phuertay.ploverlookup
 import java.util.Locale
 
 /**
- * One outline has one translation. Imported dictionaries are checked in the
- * order they were added, and the built-in sample is checked after them.
- * Inside one dictionary, the earlier entry wins. A winning `{plover:deleted}`
- * removes the stroke, so a later dictionary cannot bring it back.
+ * One outline has one translation. Dictionaries are checked in list order
+ * (top wins). Inside one file, the earlier entry wins. A winning
+ * `{plover:deleted}` removes the stroke.
  */
 internal data class StrokeCandidate(
     val id: Long,
@@ -14,6 +13,7 @@ internal data class StrokeCandidate(
     val translation: String,
     val builtIn: Boolean,
     val dictionaryId: Long,
+    val stackIndex: Int = if (builtIn) Int.MAX_VALUE else dictionaryId.toInt(),
 )
 
 internal fun isDeletedStroke(translation: String): Boolean {
@@ -50,7 +50,6 @@ internal fun unseenStrokes(
 }
 
 private fun strokeComesFirst(left: StrokeCandidate, right: StrokeCandidate): Boolean {
-    if (left.builtIn != right.builtIn) return !left.builtIn
-    if (left.dictionaryId != right.dictionaryId) return left.dictionaryId < right.dictionaryId
+    if (left.stackIndex != right.stackIndex) return left.stackIndex < right.stackIndex
     return left.id < right.id
 }

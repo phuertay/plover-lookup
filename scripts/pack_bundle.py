@@ -1,6 +1,7 @@
 """Pack lookup-bundle.zip from an ordered list of maps and Python dictionaries.
 
-Argument order is stack order (first wins). A .py is copied as-is.
+Argument order is stack order (first wins). Writes stack.toml; the app does
+not require it (zip order of .json/.py is enough). A .py is copied as-is.
 shrimple.py pulls sibling shrimple.yaml. JSON maps stay JSON.
 """
 
