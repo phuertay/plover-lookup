@@ -25,8 +25,16 @@ def longest_key(mod) -> int:
     return int(getattr(mod, "LONGEST_KEY", 1))
 
 
+def _as_tuple(strokes):
+    # ponytail: Chaquopy passes Collections.singletonList; that is not Python-iterable
+    try:
+        return tuple(str(s) for s in strokes)
+    except TypeError:
+        return tuple(str(strokes[i]) for i in range(len(strokes)))
+
+
 def lookup(mod, strokes) -> str | None:
-    key = tuple(strokes)
+    key = _as_tuple(strokes)
     limit = longest_key(mod)
     if len(key) > limit:
         return None
@@ -56,11 +64,24 @@ def reverse_lookup(mod, text: str) -> list[str]:
     return out
 
 
+def _as_str_map(static) -> dict[str, str]:
+    try:
+        return {str(k): str(v) for k, v in dict(static).items()}
+    except Exception:
+        out: dict[str, str] = {}
+        keys = static.keySet().toArray() if hasattr(static, "keySet") else []
+        for key in keys:
+            got = static.get(key)
+            if got is not None:
+                out[str(key)] = str(got)
+        return out
+
+
 def set_parents(mod, static, live) -> None:
     """Afterburner PARENTS: JSON maps in `static`, live stack (engines) via `live.get`."""
     if not hasattr(mod, "PARENTS"):
         return
-    frozen = {str(k): str(v) for k, v in dict(static).items()}
+    frozen = _as_str_map(static)
 
     class _Parents:
         def __contains__(self, key):
@@ -105,3 +126,19 @@ def set_parents(mod, static, live) -> None:
         if text and not text.startswith("{"):
             rev[text].append(stroke)
     mod._PARENTS_REV = dict(rev)
+
+
+if __name__ == "__main__":
+    class _NotIter:
+        def __init__(self, items):
+            self._items = items
+
+        def __len__(self):
+            return len(self._items)
+
+        def __getitem__(self, i):
+            return self._items[i]
+
+    assert _as_tuple(["KAT"]) == ("KAT",)
+    assert _as_tuple(_NotIter(["KAT", "T"])) == ("KAT", "T")
+    print("ok")

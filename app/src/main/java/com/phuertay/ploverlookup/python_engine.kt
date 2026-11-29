@@ -1,9 +1,13 @@
 package com.phuertay.ploverlookup
 
+import android.util.Log
+import com.chaquo.python.PyException
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
+
+private const val TAG = "PloverLookup"
 
 class PythonEngine(
     private val loader: PyObject,
@@ -12,12 +16,20 @@ class PythonEngine(
     override val longestKey: Int = loader.callAttr("longest_key", mod).toInt()
 
     override fun lookup(strokes: List<String>): String? {
-        val got = loader.callAttr("lookup", mod, strokes)
-        return got?.toString()
+        return try {
+            loader.callAttr("lookup", mod, strokes.toTypedArray())?.toString()
+        } catch (error: PyException) {
+            Log.e(TAG, "lookup $strokes", error)
+            null
+        }
     }
 
     override fun reverse(text: String): List<String> {
-        val got = loader.callAttr("reverse_lookup", mod, text) ?: return emptyList()
+        val got = try {
+            loader.callAttr("reverse_lookup", mod, text)
+        } catch (_: PyException) {
+            return emptyList()
+        } ?: return emptyList()
         val rows = ArrayList<String>()
         val iterator = got.asList().iterator()
         while (iterator.hasNext()) {

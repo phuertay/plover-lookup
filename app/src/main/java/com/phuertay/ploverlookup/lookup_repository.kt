@@ -340,8 +340,8 @@ class LookupRepository(
             }
             try {
                 loaded[dict.id] = loadPythonEngine(context, dir, fileName, staticParents, parents)
-            } catch (_: Exception) {
-                // ponytail: skip a layer whose .py failed to import rather than fail search
+            } catch (error: Exception) {
+                android.util.Log.e("PloverLookup", "python dict $fileName", error)
             }
         }
         return loaded
