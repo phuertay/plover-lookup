@@ -46,6 +46,12 @@ class LookupViewModel(application: Application) : AndroidViewModel(application) 
     private val _ready = MutableStateFlow(false)
     val ready: StateFlow<Boolean> = _ready
 
+    private val _warming = MutableStateFlow(false)
+    val warming: StateFlow<Boolean> = _warming
+
+    private val _searching = MutableStateFlow(false)
+    val searching: StateFlow<Boolean> = _searching
+
     private val _showDictionaryName = MutableStateFlow(
         preferences.getBoolean(SHOW_DICTIONARY_NAME, false),
     )
@@ -58,8 +64,28 @@ class LookupViewModel(application: Application) : AndroidViewModel(application) 
                 _dictionaries.value = repository.dictionaries()
             }
             _ready.value = true
+            if (_dictionaries.value.any { it.enabled && it.engineKind != null }) {
+                _warming.value = true
+                launch(Dispatchers.IO) {
+                    try {
+                        repository.warmEngines()
+                    } finally {
+                        _warming.value = false
+                    }
+                }
+            }
             _query.debounce(120).collect { text ->
-                _results.value = withContext(Dispatchers.IO) { repository.search(text) }
+                if (text.isBlank()) {
+                    _searching.value = false
+                    _results.value = LookupResults.empty
+                    return@collect
+                }
+                _searching.value = true
+                try {
+                    _results.value = withContext(Dispatchers.IO) { repository.search(text) }
+                } finally {
+                    _searching.value = false
+                }
             }
         }
     }

@@ -53,7 +53,7 @@ fun loadPythonEngine(
     context: android.content.Context,
     dir: File,
     fileName: String,
-    staticParents: Map<String, String>,
+    staticParents: () -> Map<String, String>,
     liveParents: ParentMaps,
 ): Engine {
     startPython(context)
@@ -62,6 +62,8 @@ fun loadPythonEngine(
     val path = File(dir, pythonFileName(fileName))
     if (!path.isFile) throw PloverJsonException("bundle missing ${path.name}")
     val mod = loader.callAttr("load", path.absolutePath)
-    loader.callAttr("set_parents", mod, staticParents, liveParents)
+    if (loader.callAttr("needs_parents", mod).toBoolean()) {
+        loader.callAttr("set_parents", mod, staticParents(), liveParents)
+    }
     return PythonEngine(loader, mod)
 }

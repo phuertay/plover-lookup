@@ -15,7 +15,7 @@ Dictionary name is a switch, off by default.
 
 Built-in Lapwing from [lim.au](https://lim.au/#/software/steno-lookup/lapwing/). A bundle import turns it off (Lapwing is already in the zip).
 
-Import JSON, a `.py`, or a zip. Zip format: [BUNDLE.md](BUNDLE.md). `python scripts/pack_bundle.py -o lookup-bundle.zip …` (file order = stack order). `stack.toml` is optional.
+Import a `.json`, a `.py`, or a zip of both. On the PC where Plover is installed, double-click `Make bundle.bat`. It writes `lookup-bundle.zip` on the Desktop from the dictionaries Plover already uses. Details: [BUNDLE.md](BUNDLE.md).
 
 Personal dictionaries stay on the device.
 

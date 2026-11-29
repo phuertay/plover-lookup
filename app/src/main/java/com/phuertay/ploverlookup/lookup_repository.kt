@@ -14,7 +14,12 @@ class LookupRepository(
     private val database: LookupDatabase,
 ) {
     private val dao = database.lookupDao()
+    private val engineLock = Any()
     private var engineCache: Map<Long, Engine>? = null
+
+    fun warmEngines() {
+        loadedEngines()
+    }
 
     fun dictionaries(): List<Dictionary> = dao.dictionaries()
 
@@ -351,30 +356,47 @@ class LookupRepository(
     }
 
     private fun loadedEngines(): Map<Long, Engine> {
-        engineCache?.let { return it }
-        val loaded = HashMap<Long, Engine>()
-        engineCache = loaded
-        val dictionaries = dao.dictionaries()
-        for (dict in dictionaries) {
-            val fileName = dict.engineKind ?: continue
-            val dirPath = dict.engineDir ?: continue
-            val dir = File(dirPath)
-            val parents = LiveParents(dict.id)
-            val staticParents = HashMap<String, String>()
-            for (row in dictionaries) {
-                if (row.id == dict.id) break
-                if (!row.enabled || row.engineKind != null || row.builtIn) continue
-                for (entry in dao.mapEntries(listOf(row.id))) {
-                    staticParents.putIfAbsent(entry.outline, entry.translation)
+        synchronized(engineLock) {
+            engineCache?.let { return it }
+            val loaded = HashMap<Long, Engine>()
+            engineCache = loaded
+            val dictionaries = dao.dictionaries()
+            for (dict in dictionaries) {
+                val fileName = dict.engineKind ?: continue
+                val dirPath = dict.engineDir ?: continue
+                val dir = File(dirPath)
+                try {
+                    loaded[dict.id] = loadPythonEngine(
+                        context,
+                        dir,
+                        fileName,
+                        { parentSnapshot(dictionaries, dict.id) },
+                        LiveParents(dict.id),
+                    )
+                } catch (error: Exception) {
+                    android.util.Log.e("PloverLookup", "python dict $fileName", error)
                 }
             }
-            try {
-                loaded[dict.id] = loadPythonEngine(context, dir, fileName, staticParents, parents)
-            } catch (error: Exception) {
-                android.util.Log.e("PloverLookup", "python dict $fileName", error)
-            }
+            return loaded
         }
-        return loaded
+    }
+
+    // ponytail: one scan of the JSON maps above this engine. Only a dict with
+    // PARENTS (afterburner) pays it. Ceiling: that copy still lands in Python
+    // for reverse_lookup. Upgrade path: a SQL reverse index if the copy gets slow.
+    private fun parentSnapshot(dictionaries: List<Dictionary>, beforeId: Long): HashMap<String, String> {
+        val ids = ArrayList<Long>()
+        for (row in dictionaries) {
+            if (row.id == beforeId) break
+            if (!row.enabled || row.engineKind != null || row.builtIn) continue
+            ids.add(row.id)
+        }
+        val staticParents = HashMap<String, String>()
+        if (ids.isEmpty()) return staticParents
+        for (entry in dao.mapEntries(ids)) {
+            staticParents.putIfAbsent(entry.outline, entry.translation)
+        }
+        return staticParents
     }
 
     private inner class LiveParents(private val beforeId: Long) : ParentMaps {

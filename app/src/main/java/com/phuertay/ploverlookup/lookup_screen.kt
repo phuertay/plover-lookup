@@ -4,6 +4,11 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
 private enum class LookupPage {
     Search,
@@ -78,7 +83,7 @@ fun LookupApp(viewModel: LookupViewModel) {
                 ImportBanner(importState, onDismiss = viewModel::dismissImportMessage)
                 if (!ready) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        StenoWarmup()
                     }
                 } else when (page) {
                     LookupPage.Search -> LookupScreen(
@@ -145,6 +150,35 @@ private fun ImportBanner(state: ImportUi, onDismiss: () -> Unit) {
     }
 }
 
+private const val STENO_KEYS = "#STKPWHRAO*EUFRPBLGTSDZ"
+
+@Composable
+private fun StenoWarmup(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "steno")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = STENO_KEYS.length.toFloat(),
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
+        label = "phase",
+    )
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        STENO_KEYS.forEachIndexed { index, key ->
+            val distance = abs(index - phase)
+            val wrapped = minOf(distance, STENO_KEYS.length - distance)
+            Text(
+                key.toString(),
+                color = if (wrapped < 2.5f) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+    }
+}
+
 @Composable
 private fun LookupScreen(
     viewModel: LookupViewModel,
@@ -155,6 +189,8 @@ private fun LookupScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val dictionaries by viewModel.dictionaries.collectAsStateWithLifecycle()
     val showDictionaryName by viewModel.showDictionaryName.collectAsStateWithLifecycle()
+    val warming by viewModel.warming.collectAsStateWithLifecycle()
+    val searching by viewModel.searching.collectAsStateWithLifecycle()
     Column(modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -171,6 +207,9 @@ private fun LookupScreen(
                 modifier = Modifier.padding(top = 16.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            if (warming) {
+                StenoWarmup(Modifier.padding(top = 28.dp).align(Alignment.CenterHorizontally))
+            }
             return
         }
         val anyEnabled = dictionaries.any { it.enabled }
@@ -212,11 +251,15 @@ private fun LookupScreen(
             }
             if (results.strokeHits.isEmpty() && results.translations.isEmpty()) {
                 item {
-                    Text(
-                        "No matches.",
-                        modifier = Modifier.padding(top = 16.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    if (searching || warming) {
+                        StenoWarmup(Modifier.padding(top = 24.dp))
+                    } else {
+                        Text(
+                            "No matches.",
+                            modifier = Modifier.padding(top = 16.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             }
             if (results.truncated) {

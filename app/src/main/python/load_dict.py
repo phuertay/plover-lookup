@@ -77,6 +77,10 @@ def _as_str_map(static) -> dict[str, str]:
         return out
 
 
+def needs_parents(mod) -> bool:
+    return hasattr(mod, "PARENTS")
+
+
 def set_parents(mod, static, live) -> None:
     """Afterburner PARENTS: JSON maps in `static`, live stack (engines) via `live.get`."""
     if not hasattr(mod, "PARENTS"):
@@ -141,4 +145,13 @@ if __name__ == "__main__":
 
     assert _as_tuple(["KAT"]) == ("KAT",)
     assert _as_tuple(_NotIter(["KAT", "T"])) == ("KAT", "T")
+
+    class _WithParents:
+        PARENTS = {}
+
+    class _Bare:
+        pass
+
+    assert needs_parents(_WithParents())
+    assert not needs_parents(_Bare())
     print("ok")

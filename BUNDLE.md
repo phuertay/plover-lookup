@@ -1,6 +1,8 @@
 # Lookup bundle
 
-The phone runs the `.py` with CPython. Import a JSON map, a `.py` dict, or a zip of those files. Top of the list wins.
+Import a JSON map (`.json`), a Python dictionary (`.py`), or a zip of both. Top of the list wins.
+
+On the PC where Plover is installed, double-click `Make bundle.bat`. It reads the enabled dictionaries and leaves `lookup-bundle.zip` on the Desktop. Import that zip.
 
 A zip does **not** need `stack.toml`. Without it, `.json` and `.py` files keep zip order. `.yaml` next to a `.py` is data, not a row. `stack.toml` is only if you want an explicit order:
 
