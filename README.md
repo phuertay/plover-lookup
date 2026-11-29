@@ -1,6 +1,6 @@
 # Plover lookup
 
-Offline Android lookup for a Plover stack. Type an outline or a translation. Kotlin / SQLite for maps, CPython (Chaquopy) for `.py` dicts. No network.
+Offline Android lookup for the dictionaries Plover already uses: a JSON map (`.json`), a Python dictionary (`.py`), or a zip of both. Type an outline or a translation. No network.
 
 ## Search
 
@@ -21,7 +21,7 @@ Personal dictionaries stay on the device.
 
 ## Build
 
-JDK 17, Python 3.12, Android SDK 35.
+JDK 17, Python 3.12, Android SDK 35. Maps stay JSON. Python dictionaries run as `.py`.
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug
